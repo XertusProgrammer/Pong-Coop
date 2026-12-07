@@ -2,6 +2,7 @@
 
 ## 2026-12-07
 
+- Se normalizó el esquema de guardado a la versión 2: se añadió `schemaVersion`, se agruparon jugador activo, arena, pelota y audio, se separaron identidad, apariencia, desbloqueos, recursos y sonidos de cada perfil, y se uniformaron los contenedores de estadísticas por modo. Se eliminó el avatar Base64 duplicado dentro del JSON y se creó [data/avatars/XERTUS.webp](./data/avatars/XERTUS.webp); las migraciones permiten seguir cargando datos con el esquema anterior. Verificación: 63 pruebas aprobadas y validación completa del esquema.
 - Se excluyó `data/pong_datos.json` de GitHub sin cambiar el guardado local. Cada instalación conserva su propio archivo y una nueva comienza sin datos guardados. Verificación: pruebas HTTP y regla de exclusión de Git.
 - Se separaron la simulación local, la persistencia del navegador, las rutas y el almacenamiento HTTP, y el guardado de estadísticas online. Se centralizaron reglas compartidas de física, contadores y códigos de amigo, manteniendo las diferencias entre motores local y de red. Se actualizaron el mapa de arquitectura y las comprobaciones del build. Verificación: 63 pruebas aprobadas, incluidas pruebas de arquitectura y contrato de comportamiento; `npm run build` correcto.
 

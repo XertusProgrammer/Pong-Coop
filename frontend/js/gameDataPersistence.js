@@ -1,3 +1,5 @@
+import { normalizeDataForRuntime } from '../../shared/dataSchema.js';
+
 export function createGameDataPersistence({
   storage,
   settingsKey,
@@ -21,7 +23,7 @@ export function createGameDataPersistence({
   function loadSettings() {
     try {
       const raw = storage.getItem(settingsKey);
-      if (raw) applyLoadedSettings(JSON.parse(raw));
+      if (raw) applyLoadedSettings(normalizeDataForRuntime({ settings: JSON.parse(raw), statsDB: {} }).settings);
     } catch (error) {
       // Ignorar errores de almacenamiento.
     }
@@ -41,7 +43,7 @@ export function createGameDataPersistence({
       const raw = storage.getItem(statsKey);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') setStatsDB(parsed);
+        if (parsed && typeof parsed === 'object') setStatsDB(normalizeDataForRuntime({ settings: {}, statsDB: parsed }).statsDB);
       }
     } catch (error) {
       setStatsDB({});

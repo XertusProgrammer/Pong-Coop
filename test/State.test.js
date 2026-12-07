@@ -20,7 +20,9 @@ test('server data loading returns successful payloads and reports unavailable re
     assert.deepEqual(options, { cache: 'no-store' });
     return { ok: true, json: async () => data };
   }, async () => {
-    assert.deepEqual(await loadServerData(), { available: true, data });
+    const result = await loadServerData();
+    assert.equal(result.available, true);
+    assert.deepEqual(result.data, { schemaVersion: 2, ...data });
   });
 
   await withMockFetch(async () => ({ ok: false, status: 503 }), async () => {
@@ -47,7 +49,10 @@ test('server data saving sends JSON and rejects unsuccessful HTTP responses', as
     assert.equal(url, '/api/datos');
     assert.equal(options.method, 'POST');
     assert.equal(options.headers['Content-Type'], 'application/json');
-    assert.deepEqual(JSON.parse(options.body), data);
+    const sent = JSON.parse(options.body);
+    assert.equal(sent.schemaVersion, 2);
+    assert.equal(sent.settings.volume, 100);
+    assert.deepEqual(sent.statsDB, {});
     return { ok: true, json: async () => ({ ok: true }) };
   }, async () => {
     assert.deepEqual(await saveServerData(data), { ok: true });

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { FRIEND_CODE_PATTERN, generateFriendCode, normalizeFriendCode } from '../shared/friendCodes.js';
+import { normalizeDataForRuntime, normalizeDataForStorage } from '../shared/dataSchema.js';
 
 function normalizeFriendCodes(statsDB) {
   const usedCodes = new Set();
@@ -28,7 +29,12 @@ export function registerDataRoutes(app, dataStore) {
     try {
       if (request.method === 'GET') {
         response.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
-        response.json(await dataStore.read());
+        const data = await dataStore.read();
+        if (!data.settings && !data.statsDB) {
+          response.json({});
+          return;
+        }
+        response.json(normalizeDataForRuntime(data));
         return;
       }
       if (request.method === 'POST') {
@@ -36,8 +42,10 @@ export function registerDataRoutes(app, dataStore) {
           response.status(400).json({ ok: false, error: 'El cuerpo debe contener settings y statsDB.' });
           return;
         }
-        normalizeFriendCodes(request.body.statsDB);
-        await dataStore.replace(request.body);
+        const normalized = normalizeDataForStorage(request.body);
+        const runtime = normalizeDataForRuntime(normalized);
+        normalizeFriendCodes(runtime.statsDB);
+        await dataStore.replace(normalizeDataForStorage(runtime));
         response.json({ ok: true });
         return;
       }
@@ -58,7 +66,8 @@ export function registerDataRoutes(app, dataStore) {
       }
       let friendCode = '';
       await dataStore.update((data) => {
-        const profiles = data.statsDB;
+        const runtime = normalizeDataForRuntime(data);
+        const profiles = runtime.statsDB;
         if (!profiles || !Object.prototype.hasOwnProperty.call(profiles, profileName)) return data;
         const profile = profiles[profileName];
         if (!profile || typeof profile !== 'object' || Array.isArray(profile)) return data;
@@ -73,7 +82,7 @@ export function registerDataRoutes(app, dataStore) {
         }
         profile.friendCode = friendCode;
         profile.friendCodeIssued = true;
-        return data;
+        return normalizeDataForStorage(runtime);
       });
       if (!friendCode) {
         response.status(404).json({ ok: false, error: 'No se encontró el perfil.' });
