@@ -1,39 +1,7 @@
 import { AI_PADDLE_SPEED, AI_PROFILES, LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../../../shared/game/constants.js';
+import { predictBallYAtX } from '../../../shared/game/physics.js';
 
-export function predictBallYAtX(ball, targetX, maxBounces) {
-  let simX = ball.x;
-  let simY = ball.y;
-  let simVx = ball.vx;
-  let simVy = ball.vy;
-  let bounces = 0;
-
-  if ((targetX > simX && simVx <= 0) || (targetX < simX && simVx >= 0)) {
-    return LOGICAL_HEIGHT / 2;
-  }
-
-  const timeToReach = (targetX - simX) / simVx;
-  if (timeToReach <= 0 || timeToReach > 4.5) return simY;
-
-  let remainingT = timeToReach;
-  const minY = ball.radius;
-  const maxY = LOGICAL_HEIGHT - ball.radius;
-
-  while (remainingT > 0 && bounces <= maxBounces) {
-    if (simVy === 0) break;
-    const tWall = simVy > 0 ? (maxY - simY) / simVy : (minY - simY) / simVy;
-    if (tWall >= remainingT) {
-      simY += simVy * remainingT;
-      break;
-    }
-
-    simY += simVy * tWall;
-    simVy = -simVy;
-    remainingT -= tWall;
-    bounces++;
-  }
-
-  return Math.max(minY, Math.min(maxY, simY));
-}
+export { predictBallYAtX };
 
 export function updateAIPaddles(activePaddles, ball, dt) {
   const aiPaddles = activePaddles.filter((paddle) => paddle.control === 'ai');

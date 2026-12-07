@@ -1,3 +1,5 @@
+import { recordMatchBucket } from '../../../shared/game/matchStats.js';
+
 export function applyMatchStats({
   statsDB,
   settings,
@@ -9,22 +11,11 @@ export function applyMatchStats({
 }) {
   if (usedDebug || debugMode || matchConfig.isSpectator) return false;
 
-  const updateBucket = (bucket, didWin, goalsFor, goalsAgainst) => {
-    bucket.played += 1;
-    if (didWin) bucket.wins += 1;
-    else bucket.losses += 1;
-    bucket.goalsFor += goalsFor;
-    bucket.goalsAgainst += goalsAgainst;
-    if (matchConfig.maxRally > bucket.bestRally) {
-      bucket.bestRally = matchConfig.maxRally;
-    }
-  };
-
   const p1Prof = ensurePlayerProfile(settings.p1Name, settings.p1Color);
 
   if (matchConfig.mode === '1p') {
     const sub = matchConfig.difficulty;
-    updateBucket(p1Prof.modes['1p'][sub], leftWon, matchConfig.leftScore, matchConfig.rightScore);
+    recordMatchBucket(p1Prof.modes['1p'][sub], leftWon, matchConfig.leftScore, matchConfig.rightScore, matchConfig.maxRally);
 
     if (leftWon) {
       if (sub === 'easy') {
@@ -41,8 +32,8 @@ export function applyMatchStats({
     }
   } else if (matchConfig.mode === '2p_coop') {
     const p2Prof = ensurePlayerProfile(settings.p2Name, settings.p2Color);
-    updateBucket(p1Prof.modes['2p_coop'], leftWon, matchConfig.leftScore, matchConfig.rightScore);
-    updateBucket(p2Prof.modes['2p_coop'], leftWon, matchConfig.leftScore, matchConfig.rightScore);
+    recordMatchBucket(p1Prof.modes['2p_coop'], leftWon, matchConfig.leftScore, matchConfig.rightScore, matchConfig.maxRally);
+    recordMatchBucket(p2Prof.modes['2p_coop'], leftWon, matchConfig.leftScore, matchConfig.rightScore, matchConfig.maxRally);
 
     if (leftWon) {
       if (matchConfig.difficulty === 'easy') {
@@ -55,8 +46,8 @@ export function applyMatchStats({
     }
   } else if (matchConfig.mode === '2p') {
     const p2Prof = ensurePlayerProfile(settings.p2Name, settings.p2Color);
-    updateBucket(p1Prof.modes['2p'], leftWon, matchConfig.leftScore, matchConfig.rightScore);
-    updateBucket(p2Prof.modes['2p'], !leftWon, matchConfig.rightScore, matchConfig.leftScore);
+    recordMatchBucket(p1Prof.modes['2p'], leftWon, matchConfig.leftScore, matchConfig.rightScore, matchConfig.maxRally);
+    recordMatchBucket(p2Prof.modes['2p'], !leftWon, matchConfig.rightScore, matchConfig.leftScore, matchConfig.maxRally);
   } else if (matchConfig.mode === 'custom') {
     const p1SlotLeft = settings.customMatch.leftTeam.some((slot) => slot.type === 'p1');
     const p1SlotRight = settings.customMatch.rightTeam.some((slot) => slot.type === 'p1');
@@ -64,7 +55,7 @@ export function applyMatchStats({
       const p1Won = p1SlotLeft ? leftWon : !leftWon;
       const goalsFor = p1SlotLeft ? matchConfig.leftScore : matchConfig.rightScore;
       const goalsAgainst = p1SlotLeft ? matchConfig.rightScore : matchConfig.leftScore;
-      updateBucket(p1Prof.modes.custom, p1Won, goalsFor, goalsAgainst);
+      recordMatchBucket(p1Prof.modes.custom, p1Won, goalsFor, goalsAgainst, matchConfig.maxRally);
     }
 
     const p2SlotLeft = settings.customMatch.leftTeam.some((slot) => slot.type === 'p2');
@@ -74,7 +65,7 @@ export function applyMatchStats({
       const p2Won = p2SlotLeft ? leftWon : !leftWon;
       const goalsFor = p2SlotLeft ? matchConfig.leftScore : matchConfig.rightScore;
       const goalsAgainst = p2SlotLeft ? matchConfig.rightScore : matchConfig.leftScore;
-      updateBucket(p2Prof.modes.custom, p2Won, goalsFor, goalsAgainst);
+      recordMatchBucket(p2Prof.modes.custom, p2Won, goalsFor, goalsAgainst, matchConfig.maxRally);
     }
   }
 

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import GameEngine from './GameEngine.js';
+import { updateOnlineMatchStats } from './matchResults.js';
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const DIFFICULTIES = new Set(['easy', 'normal', 'hard']);
@@ -225,58 +226,7 @@ export default class RoomManager {
     if (room.timer) clearInterval(room.timer);
     room.timer = null;
     try {
-      const updatedData = await this.dataStore.update((data) => {
-        const modeKey = room.mode === 'coop' ? '2p_coop' : room.mode === 'custom' ? 'custom' : '2p';
-        room.players.forEach((player, index) => {
-          if (room.mode === 'custom') {
-            if (room.customMatch.spectator) return;
-            const playerType = index === 0 ? 'p1' : 'p2';
-            const left = room.customMatch.leftTeam.some((slot) => slot.type === playerType);
-            const right = room.customMatch.rightTeam.some((slot) => slot.type === playerType);
-            if (!left && !right) return;
-            const record = data.statsDB?.[player.profile.name.toUpperCase()];
-            if (!record) return;
-            if (!record.modes) record.modes = {};
-            const defaultBucket = { played: 0, wins: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, bestRally: 0 };
-            if (!record.modes.custom || typeof record.modes.custom.played !== 'number') {
-              record.modes.custom = { ...defaultBucket };
-            }
-            const bucket = record.modes.custom;
-            const won = result.winner === (left ? 'left' : 'right');
-            bucket.played += 1;
-            bucket.wins += won ? 1 : 0;
-            bucket.losses += won ? 0 : 1;
-            bucket.goalsFor += left ? result.leftScore : result.rightScore;
-            bucket.goalsAgainst += left ? result.rightScore : result.leftScore;
-            bucket.bestRally = Math.max(bucket.bestRally || 0, result.maxRally);
-            return;
-          }
-          const record = data.statsDB?.[player.profile.name.toUpperCase()];
-          if (!record) return;
-          if (!record.modes) record.modes = {};
-          const defaultBucket = { played: 0, wins: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, bestRally: 0 };
-          if (modeKey === '2p' && (!record.modes[modeKey] || typeof record.modes[modeKey].played !== 'number')) {
-            record.modes[modeKey] = { ...defaultBucket };
-          } else if (modeKey === '2p_coop' && (!record.modes[modeKey] || typeof record.modes[modeKey].played !== 'number')) {
-            record.modes[modeKey] = { ...defaultBucket };
-          }
-          const bucket = record.modes[modeKey];
-          const won = room.mode === 'coop' ? result.winner === 'left' : result.winner === (index === 0 ? 'left' : 'right');
-          const goalsFor = index === 0 ? result.leftScore : (room.mode === 'coop' ? result.leftScore : result.rightScore);
-          const goalsAgainst = index === 0 ? result.rightScore : (room.mode === 'coop' ? result.rightScore : result.leftScore);
-          bucket.played += 1;
-          bucket.wins += won ? 1 : 0;
-          bucket.losses += won ? 0 : 1;
-          bucket.goalsFor += goalsFor;
-          bucket.goalsAgainst += goalsAgainst;
-          bucket.bestRally = Math.max(bucket.bestRally || 0, result.maxRally);
-          if (room.mode === 'coop' && won) {
-            if (room.difficulty === 'easy') record.unlockedNormal = true;
-            if (room.difficulty === 'normal') record.unlockedHard = true;
-          }
-        });
-        return data;
-      });
+      const updatedData = await this.dataStore.update((data) => updateOnlineMatchStats(data, room, result));
       this.io.to(room.code).emit('game-over', { ...result, data: updatedData });
     } catch (error) {
       console.error(`No se pudieron guardar las estadísticas de la sala ${room.code}.`, error);

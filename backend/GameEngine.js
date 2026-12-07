@@ -19,7 +19,7 @@ import {
   ROGY_SPEED_PROFILES,
   SERVE_DELAY_SECONDS
 } from '../shared/game/constants.js';
-import { clampPaddleY, getPaddleBounce } from '../shared/game/physics.js';
+import { clampPaddleY, getPaddleBounce, getRallyBallSpeed, predictBallYAtX } from '../shared/game/physics.js';
 
 function makePaddle({
   id, team, control, name, x, height, color, y, width = 14, aiDiff,
@@ -225,31 +225,6 @@ export default class GameEngine {
     return this.difficulty === 'easy' ? 84 : (this.difficulty === 'normal' ? 108 : 122);
   }
 
-  predictBallYAtX(targetX, maxBounces) {
-    let simY = this.ball.y;
-    let simVy = this.ball.vy;
-    let bounces = 0;
-    if ((targetX > this.ball.x && this.ball.vx <= 0) || (targetX < this.ball.x && this.ball.vx >= 0)) return LOGICAL_HEIGHT / 2;
-    const timeToReach = (targetX - this.ball.x) / this.ball.vx;
-    if (timeToReach <= 0 || timeToReach > 4.5) return simY;
-    let remaining = timeToReach;
-    const minY = this.ball.radius;
-    const maxY = LOGICAL_HEIGHT - this.ball.radius;
-    while (remaining > 0 && bounces <= maxBounces) {
-      if (simVy === 0) break;
-      const wallTime = simVy > 0 ? (maxY - simY) / simVy : (minY - simY) / simVy;
-      if (wallTime >= remaining) {
-        simY += simVy * remaining;
-        break;
-      }
-      simY += simVy * wallTime;
-      simVy = -simVy;
-      remaining -= wallTime;
-      bounces += 1;
-    }
-    return Math.max(minY, Math.min(maxY, simY));
-  }
-
   updateHumanPaddles(dt) {
     this.paddles.forEach((paddle) => {
       if (paddle.control !== 'player') return;
@@ -277,7 +252,7 @@ export default class GameEngine {
         const threshold = ai.team === 'right' ? LOGICAL_WIDTH - profile.trackThresholdX : profile.trackThresholdX;
         if (toward && (ai.team === 'right' ? this.ball.x >= threshold : this.ball.x <= threshold)) {
           const predicted = profile.predictBounces
-            ? this.predictBallYAtX(ai.x + ai.width / 2, profile.maxPredictedBounces)
+            ? predictBallYAtX(this.ball, ai.x + ai.width / 2, profile.maxPredictedBounces)
             : this.ball.y;
           ai.aiTargetY = predicted + (Math.random() * 2 - 1) * profile.errorRange +
             (Math.random() < 0.5 ? -1 : 1) * profile.cornerAimOffset;
@@ -348,7 +323,7 @@ export default class GameEngine {
 
       this.rallyHits += 1;
       this.maxRally = Math.max(this.maxRally, this.rallyHits);
-      ball.speed = BALL_BASE_SPEED + Math.log1p(this.rallyHits) * this.speedFactor();
+      ball.speed = getRallyBallSpeed(this.rallyHits, this.speedFactor());
       ball.lurkBoosted = Boolean(paddle.isLurk);
       if (paddle.isLurk) ball.speed *= LURK_SHOT_MULTIPLIER;
       this.maxSpeedMult = Math.max(this.maxSpeedMult, ball.speed / BALL_BASE_SPEED);

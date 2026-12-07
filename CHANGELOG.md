@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 2026-12-07
+
+- Se separaron la simulación local, la persistencia del navegador, las rutas y el almacenamiento HTTP, y el guardado de estadísticas online. Se centralizaron reglas compartidas de física, contadores y códigos de amigo, manteniendo las diferencias entre motores local y de red. Se actualizaron el mapa de arquitectura y las comprobaciones del build. Verificación: 63 pruebas aprobadas, incluidas pruebas de arquitectura y contrato de comportamiento; `npm run build` correcto.
+
 ## 2026-12-04
 
 - Se aumentó un 5 % adicional la velocidad de las palas controladas por teclado, de 540 a 567 px/s. Verificación: 58 pruebas aprobadas y build correcto.

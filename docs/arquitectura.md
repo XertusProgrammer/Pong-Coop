@@ -18,6 +18,9 @@ El motor local se ejecuta en el navegador; el motor de las partidas multijugador
 - **Eventos de teclado, ratón y pantalla táctil durante la partida:** `frontend/js/game/inputController.js`.
 - **Dibujo de la cancha, palas, pelota, HUD y previews:** `frontend/js/game/canvasRenderer.js`.
 - **Física común de las palas:** `shared/game/physics.js`.
+- **Predicción de rebotes y velocidad de rally:** `shared/game/physics.js`; los motores conservan sus propios ciclos y diferencias de modo.
+- **Contadores comunes de estadísticas:** `shared/game/matchStats.js`.
+- **Formato y normalización de códigos de amigo:** `shared/friendCodes.js`.
 - **Reglas de perfiles, oro, colores exclusivos y desbloqueos:** `frontend/js/profiles/profileRules.js`.
 - **Resultados y progresión de partidas locales:** `frontend/js/game/matchStats.js`.
 - **Menú, modos y depuración de la interfaz:** `frontend/js/ui/menuScreen.js`.
@@ -26,8 +29,13 @@ El motor local se ejecuta en el navegador; el motor de las partidas multijugador
 - **Configuración del modo personalizado:** `frontend/js/ui/customMatchScreen.js`.
 - **Simulación de partidas multijugador:** `backend/GameEngine.js`.
 - **Creación, unión y cierre de salas:** `backend/RoomManager.js`.
-- **Arranque HTTP, API y almacenamiento JSON:** `backend/server.js`.
-- **Composición, ciclo de vida y coordinación de partidas locales:** `frontend/js/main.js`. Conecta el estado del juego con los módulos de `frontend/js/game/` y las pantallas de `frontend/js/ui/`.
+- **Composición y arranque HTTP:** `backend/server.js`.
+- **Rutas de datos y códigos de amigo:** `backend/dataRoutes.js`.
+- **Almacenamiento JSON serializado:** `backend/JsonDataStore.js`.
+- **Estadísticas de partidas online:** `backend/matchResults.js`; el ciclo de vida de salas queda en `backend/RoomManager.js`.
+- **Composición, ciclo de vida y coordinación de partidas:** `frontend/js/main.js`. Conecta el estado del juego con los módulos de `frontend/js/game/` y las pantallas de `frontend/js/ui/`.
+- **Simulación local de movimiento, colisiones y puntuación:** `frontend/js/game/localSimulation.js`; mantiene los efectos de audio y presentación detrás de callbacks.
+- **Persistencia local y sincronización de ajustes/perfiles:** `frontend/js/gameDataPersistence.js`; `frontend/js/state.js` contiene el transporte HTTP del navegador.
 - **Renderizado del canvas:** `frontend/js/game/canvasRenderer.js`; **controles de juego:** `frontend/js/game/inputController.js`; **construcción de palas y consultas de partida:** `frontend/js/game/localMatch.js`.
 - **Comunicación del navegador con las salas multijugador:** `frontend/js/network.js`.
 - **Datos actuales:** `data/pong_datos.json`.
@@ -36,8 +44,12 @@ El motor local se ejecuta en el navegador; el motor de las partidas multijugador
 
 ```text
 backend/
+  JsonDataStore.js
   GameEngine.js
   RoomManager.js
+  dataRoutes.js
+  matchResults.js
+  serverConfig.js
   server.js
 data/
   pong_datos.json
@@ -53,8 +65,10 @@ frontend/
       canvasRenderer.js
       inputController.js
       localMatch.js
+      localSimulation.js
       matchStats.js
       renderer.js
+    gameDataPersistence.js
     profiles/
     ui/
       customMatchScreen.js
@@ -63,7 +77,9 @@ frontend/
       statsScreen.js
     ui/
 shared/
+  friendCodes.js
   game/
+    matchStats.js
 test/
 ```
 

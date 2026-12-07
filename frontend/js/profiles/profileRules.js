@@ -4,17 +4,9 @@ import {
   ROGER_BOSS_COLOR,
   ROGY_COMPANION_COLOR
 } from '../../../shared/game/constants.js';
+import { createEmptyStatsBucket } from '../../../shared/game/matchStats.js';
 
-export function createEmptyStatsBucket() {
-  return {
-    played: 0,
-    wins: 0,
-    losses: 0,
-    goalsFor: 0,
-    goalsAgainst: 0,
-    bestRally: 0
-  };
-}
+export { createEmptyStatsBucket };
 
 export function isRestrictedBossColor(hex) {
   const lower = (hex || '').toLowerCase();

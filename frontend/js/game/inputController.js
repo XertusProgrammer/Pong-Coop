@@ -1,4 +1,5 @@
-import { BALL_BASE_SPEED, LOGICAL_HEIGHT } from '../../../shared/game/constants.js';
+import { LOGICAL_HEIGHT } from '../../../shared/game/constants.js';
+import { getRallyBallSpeed } from '../../../shared/game/physics.js';
 
 export function bindGameInputEvents({
   canvas,
@@ -45,7 +46,7 @@ export function bindGameInputEvents({
       } else if (event.code === 'KeyB') {
         matchConfig.rallyHits += 5;
         const speedFactor = getSpeedFactorForMatch();
-        ball.speed = BALL_BASE_SPEED + Math.log1p(matchConfig.rallyHits) * speedFactor;
+        ball.speed = getRallyBallSpeed(matchConfig.rallyHits, speedFactor);
         const angle = Math.atan2(ball.vy, ball.vx);
         ball.vx = Math.cos(angle) * ball.speed;
         ball.vy = Math.sin(angle) * ball.speed;

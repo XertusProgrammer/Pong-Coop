@@ -1,7 +1,9 @@
 import { initializeNetwork } from './network.js';
 import { configureAudio, ensureAudioContext, playTone, playPaddleSound, playWallSound, playScoreSound, playVictoryFanfare, playButtonSound } from './audio.js';
-import { LOGICAL_WIDTH, LOGICAL_HEIGHT, BALL_BASE_SPEED, MAX_BOUNCE_ANGLE, SERVE_DELAY_SECONDS, HUMAN_PADDLE_SPEED, LURK_PADDLE_HEIGHT, LURK_PADDLE_WIDTH, LURK_SHOT_MULTIPLIER, LURK_BOSS_COLOR, ROGER_PADDLE_HEIGHT, ROGER_PADDLE_WIDTH, ROGER_BOSS_COLOR, ROGY_COMPANION_COLOR, ROGY_PADDLE_HEIGHT, ROGY_PADDLE_WIDTH, MAX_ROGERS_PER_TEAM, AI_FIXED_COLOR, HUMAN_PADDLE_SIZES, AI_PROFILES, ROGY_SPEED_PROFILES } from '../../shared/game/constants.js';
+import { LOGICAL_WIDTH, LOGICAL_HEIGHT, BALL_BASE_SPEED, SERVE_DELAY_SECONDS, LURK_PADDLE_HEIGHT, LURK_PADDLE_WIDTH, LURK_SHOT_MULTIPLIER, LURK_BOSS_COLOR, ROGER_PADDLE_HEIGHT, ROGER_PADDLE_WIDTH, ROGER_BOSS_COLOR, ROGY_COMPANION_COLOR, ROGY_PADDLE_HEIGHT, ROGY_PADDLE_WIDTH, MAX_ROGERS_PER_TEAM, AI_FIXED_COLOR, HUMAN_PADDLE_SIZES, AI_PROFILES, ROGY_SPEED_PROFILES } from '../../shared/game/constants.js';
 import { loadServerData, saveServerData } from './state.js';
+import { createGameDataPersistence } from './gameDataPersistence.js';
+import { FRIEND_CODE_PATTERN, generateFriendCode, normalizeFriendCode } from '../../shared/friendCodes.js';
 import { normalizeRemoteSnapshot } from './game/renderer.js';
 import { applyMatchStats } from './game/matchStats.js';
 import {
@@ -16,6 +18,7 @@ import { createSettingsScreen } from './ui/settingsScreen.js';
 import { createStatsScreen } from './ui/statsScreen.js';
 import { createCustomMatchScreen } from './ui/customMatchScreen.js';
 import { updateAIPaddles, updateRogyPaddles } from './game/aiController.js';
+import { createLocalSimulation } from './game/localSimulation.js';
 import {
   addPlayerGold as addGoldToProfile,
   createEmptyStatsBucket,
@@ -154,8 +157,6 @@ import {
 
       const STORAGE_SETTINGS_KEY = 'pong_arcade_neon_settings_v5';
       const STORAGE_STATS_KEY = 'pong_arcade_neon_stats_v5';
-      const FRIEND_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      const FRIEND_CODE_PATTERN = /^PONG-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
       const PROFILE_COLOR_NAMES = new Map([
         ['#00f3ff', 'Celeste'],
         ['#39ff14', 'Verde lima'],
@@ -261,16 +262,10 @@ import {
         rightTargetY: LOGICAL_HEIGHT / 2
       };
 
-      let serverSyncAvailable = false;
       let networkControlled = false;
       let networkPlayers = [];
       let networkSlot = 0;
       let networkVisuals = null;
-
-      function syncDataToLocalServer() {
-        if (!serverSyncAvailable) return;
-        saveServerData({ settings, statsDB }).catch((error) => console.error('No se pudieron sincronizar los datos del juego.', error));
-      }
 
       function applyLoadedSettings(parsed) {
         if (!parsed || typeof parsed !== 'object') return;
@@ -288,62 +283,21 @@ import {
         }
       }
 
-      function loadSettings() {
-        try {
-          const raw = localStorage.getItem(STORAGE_SETTINGS_KEY);
-          if (raw) {
-            applyLoadedSettings(JSON.parse(raw));
-          }
-        } catch (e) {
-          // Ignorar errores de almacenamiento
-        }
-      }
-
-      function saveSettings(sync = true) {
-        try {
-          localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings));
-        } catch (e) {
-          // Ignorar errores de almacenamiento
-        }
-        if (sync) syncDataToLocalServer();
-      }
-
-      function loadStatsDB() {
-        try {
-          const raw = localStorage.getItem(STORAGE_STATS_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === 'object') {
-              statsDB = parsed;
-            }
-          }
-        } catch (e) {
-          statsDB = {};
-        }
-      }
-
-      function saveStatsDB(sync = true) {
-        try {
-          localStorage.setItem(STORAGE_STATS_KEY, JSON.stringify(statsDB));
-        } catch (e) {
-          // Ignorar errores de almacenamiento
-        }
-        if (sync) syncDataToLocalServer();
-      }
-
-      async function loadFromLocalServer() {
-        const result = await loadServerData();
-        serverSyncAvailable = result.available;
-        if (!result.available) return;
-        const data = result.data;
-        if (data && typeof data === 'object') {
-          if (data.settings) applyLoadedSettings(data.settings);
-          if (data.statsDB && typeof data.statsDB === 'object') {
-            statsDB = data.statsDB;
-            if (ensureUniqueFriendCodes(statsDB)) saveStatsDB();
-          }
-        }
-      }
+      const persistence = createGameDataPersistence({
+        storage: localStorage,
+        settingsKey: STORAGE_SETTINGS_KEY,
+        statsKey: STORAGE_STATS_KEY,
+        loadServerData,
+        saveServerData,
+        getSettings: () => settings,
+        getStatsDB: () => statsDB,
+        setStatsDB: (value) => { statsDB = value; },
+        applyLoadedSettings,
+        ensureUniqueFriendCodes
+      });
+      const saveSettings = (sync = true) => persistence.saveSettings(sync);
+      const saveStatsDB = (sync = true) => persistence.saveStatsDB(sync);
+      const loadFromLocalServer = () => persistence.loadFromServer();
 
       /* ------------------------------------------------------------------------
          3. GESTIÓN DE PERFILES, DESBLOQUEOS Y NOTIFICACIONES
@@ -394,8 +348,8 @@ import {
         }, 2600);
       }
 
-      loadSettings();
-      loadStatsDB();
+      persistence.loadSettings();
+      persistence.loadStatsDB();
       arenaContainer.style.setProperty('--arena-border-color', settings.arenaBorderColor);
       if (ensureUniqueFriendCodes(statsDB)) saveStatsDB(false);
 
@@ -510,25 +464,18 @@ import {
           || arenaBorderOptions[0].color;
       }
 
-      function generateFriendCode(usedCodes = new Set()) {
-        let friendCode;
-        do {
-          const bytes = new Uint8Array(8);
-          window.crypto.getRandomValues(bytes);
-          const randomPart = [...bytes].map((byte) => FRIEND_CODE_ALPHABET[byte % FRIEND_CODE_ALPHABET.length]).join('');
-          friendCode = `PONG-${randomPart.slice(0, 4)}-${randomPart.slice(4)}`;
-        } while (usedCodes.has(friendCode));
-        return friendCode;
-      }
-
       function ensureUniqueFriendCodes(profiles) {
         const usedCodes = new Set();
         let changed = false;
         Object.entries(profiles || {}).forEach(([name, profile]) => {
           if (!profile || typeof profile !== 'object') return;
-          const friendCode = typeof profile.friendCode === 'string' ? profile.friendCode.trim().toUpperCase() : '';
+          const friendCode = normalizeFriendCode(profile.friendCode);
           if (!profile.friendCodeIssued || !FRIEND_CODE_PATTERN.test(friendCode) || usedCodes.has(friendCode)) {
-            profile.friendCode = generateFriendCode(usedCodes);
+            profile.friendCode = generateFriendCode(usedCodes, (size) => {
+              const bytes = new Uint8Array(size);
+              window.crypto.getRandomValues(bytes);
+              return bytes;
+            });
             profile.friendCodeIssued = true;
             changed = true;
           } else if (profile.friendCode !== friendCode) {
@@ -598,6 +545,25 @@ import {
 
         matchConfig.serveDelayTimer = withDelay ? SERVE_DELAY_SECONDS : 0;
       }
+
+      const localSimulation = createLocalSimulation({
+        getActivePaddles: () => activePaddles,
+        getKeysPressed: () => keysPressed,
+        getPointerControl: () => pointerControl,
+        getMatchConfig: () => matchConfig,
+        getBall: () => ball,
+        getSettings: () => settings,
+        countHumanPlayersInMatch,
+        getSpeedFactorForMatch,
+        getProfileSoundForControl,
+        playWallSound,
+        playPaddleSound,
+        playScoreSound,
+        spawnParticles,
+        triggerShake,
+        finishMatch,
+        resetBall
+      });
 
       function getProfileSoundPreference(profileName, preference) {
         const key = (profileName || '').trim().toUpperCase();
@@ -758,183 +724,6 @@ import {
         shakeTime = Math.max(shakeTime, duration);
       }
 
-      function updateHumanPaddles(dt) {
-        const hasP2 = activePaddles.some((p) => p.control === 'p2');
-        const allowMouseControl = countHumanPlayersInMatch() === 1;
-
-        const MAX_SPEED = 860;
-        const ACCEL = 5400;
-        const TURN_ACCEL = 9000;
-        const FRICTION = 6200;
-
-        activePaddles.forEach((p) => {
-          if (p.control !== 'p1' && p.control !== 'p2') return;
-
-          let moveDir = 0;
-          if (p.control === 'p1') {
-            const up = Boolean(keysPressed['KeyW'] || (!hasP2 && keysPressed['ArrowUp']));
-            const down = Boolean(keysPressed['KeyS'] || (!hasP2 && keysPressed['ArrowDown']));
-            moveDir = up === down ? 0 : (up ? -1 : 1);
-
-            if (up || down) {
-              pointerControl.leftActive = false;
-            }
-          } else if (p.control === 'p2') {
-            const up = Boolean(keysPressed['ArrowUp']);
-            const down = Boolean(keysPressed['ArrowDown']);
-            moveDir = up === down ? 0 : (up ? -1 : 1);
-
-            if (up || down) {
-              pointerControl.rightActive = false;
-            }
-          }
-
-          if (moveDir !== 0) {
-            p.vy = moveDir * HUMAN_PADDLE_SPEED;
-            p.y += p.vy * dt;
-          } else if (allowMouseControl && p.control === 'p1' && pointerControl.leftActive) {
-            p.vy = 0;
-            p.y = pointerControl.leftTargetY - p.height / 2;
-          } else {
-            p.vy = 0;
-          }
-
-          if (p.y <= 8) {
-            p.y = 8;
-            if (p.vy < 0) p.vy = 0;
-          } else if (p.y >= LOGICAL_HEIGHT - p.height - 8) {
-            p.y = LOGICAL_HEIGHT - p.height - 8;
-            if (p.vy > 0) p.vy = 0;
-          }
-        });
-      }
-
-      function updateBallAndCollisions(dt) {
-        // Actualizar brillo de impacto en todas las palas
-        activePaddles.forEach((p) => {
-          if (p.hitGlow > 0) {
-            p.hitGlow = Math.max(0, p.hitGlow - dt * 3.4);
-          }
-        });
-
-        // Pausa de preparación entre rondas (0.95s)
-        if (matchConfig.serveDelayTimer > 0) {
-          matchConfig.serveDelayTimer = Math.max(0, matchConfig.serveDelayTimer - dt);
-          return;
-        }
-
-        ball.trail.push({ x: ball.x, y: ball.y, lurk: ball.lurkBoosted });
-        if (ball.trail.length > 14) ball.trail.shift();
-
-        ball.x += ball.vx * dt;
-        ball.y += ball.vy * dt;
-
-        // Rebotes en paredes superior e inferior
-        if (ball.y - ball.radius <= 6) {
-          ball.y = 6 + ball.radius;
-          ball.vy = Math.abs(ball.vy);
-          playWallSound();
-          spawnParticles(ball.x, ball.y - ball.radius, '#38bdf8', 7);
-        } else if (ball.y + ball.radius >= LOGICAL_HEIGHT - 6) {
-          ball.y = LOGICAL_HEIGHT - 6 - ball.radius;
-          ball.vy = -Math.abs(ball.vy);
-          playWallSound();
-          spawnParticles(ball.x, ball.y + ball.radius, '#38bdf8', 7);
-        }
-
-        // Colisiones con palas (solo si la bola viene hacia ese equipo para evitar auto-bloqueos)
-        for (let i = 0; i < activePaddles.length; i++) {
-          const p = activePaddles[i];
-          const movingTowardPaddle = (p.team === 'left' && ball.vx < 0) || (p.team === 'right' && ball.vx > 0);
-          if (!movingTowardPaddle) continue;
-
-          if (
-            ball.x + ball.radius >= p.x &&
-            ball.x - ball.radius <= p.x + p.width &&
-            ball.y + ball.radius >= p.y &&
-            ball.y - ball.radius <= p.y + p.height
-          ) {
-            matchConfig.rallyHits += 1;
-            if (matchConfig.rallyHits > matchConfig.maxRally) {
-              matchConfig.maxRally = matchConfig.rallyHits;
-            }
-
-            const speedFactor = getSpeedFactorForMatch();
-            const baseRallySpeed = BALL_BASE_SPEED + Math.log1p(matchConfig.rallyHits) * speedFactor;
-
-            if (p.isLurk) {
-              ball.lurkBoosted = true;
-              ball.speed = baseRallySpeed * LURK_SHOT_MULTIPLIER;
-            } else {
-              ball.lurkBoosted = false;
-              ball.speed = baseRallySpeed;
-            }
-
-            const currentMult = ball.speed / BALL_BASE_SPEED;
-            if (currentMult > matchConfig.maxSpeedMult) {
-              matchConfig.maxSpeedMult = currentMult;
-            }
-
-            const relativeIntersectY = (ball.y - (p.y + p.height / 2)) / (p.height / 2);
-            const clampedRel = Math.max(-1, Math.min(1, relativeIntersectY));
-            const bounceAngle = clampedRel * MAX_BOUNCE_ANGLE;
-            const outDir = p.team === 'left' ? 1 : -1;
-
-            ball.vx = Math.cos(bounceAngle) * ball.speed * outDir;
-            ball.vy = Math.sin(bounceAngle) * ball.speed;
-
-            if (p.team === 'left') {
-              ball.x = p.x + p.width + ball.radius + 1;
-            } else {
-              ball.x = p.x - ball.radius - 1;
-            }
-
-            p.hitGlow = 1.0;
-            matchConfig.lastHitterControl = p.control;
-            playPaddleSound(p.isLurk, matchConfig.rallyHits);
-            spawnParticles(ball.x, ball.y, p.isLurk ? '#fbbf24' : p.color, p.isLurk ? 22 : 14);
-            if (p.isLurk || matchConfig.rallyHits >= 8) {
-              triggerShake(p.isLurk ? 7 : 3.5, 0.14);
-            }
-            break;
-          }
-        }
-
-        // Comprobación de tanto anotado
-        if (ball.x + ball.radius < 0) {
-          // Punto para el equipo derecho
-          matchConfig.rightScore += 1;
-          playScoreSound(false, getProfileSoundForControl(matchConfig.lastHitterControl, 'goalSound'));
-          spawnParticles(24, ball.y, '#ff007f', 26);
-          triggerShake(8, 0.22);
-
-          if (matchConfig.rightScore >= matchConfig.winScoreRight) {
-            finishMatch(false);
-          } else {
-            const rightLabel = matchConfig.isBossMatch
-              ? (matchConfig.difficulty === 'roger' ? 'ROGER' : 'LURK')
-              : 'EQUIPO DERECHO';
-            matchConfig.lastPointMessage = `PUNTO PARA ${rightLabel}`;
-            matchConfig.lastPointColor = '#ff007f';
-            resetBall(true, true);
-          }
-        } else if (ball.x - ball.radius > LOGICAL_WIDTH) {
-          // Punto para el equipo izquierdo
-          matchConfig.leftScore += 1;
-          playScoreSound(true, getProfileSoundForControl(matchConfig.lastHitterControl, 'goalSound'));
-          spawnParticles(LOGICAL_WIDTH - 24, ball.y, settings.p1Color, 26);
-          triggerShake(8, 0.22);
-
-          if (matchConfig.leftScore >= matchConfig.winScoreLeft) {
-            finishMatch(true);
-          } else {
-            matchConfig.lastPointMessage = `PUNTO PARA ${settings.p1Name}`;
-            matchConfig.lastPointColor = settings.p1Color;
-            resetBall(false, true);
-          }
-        }
-      }
-
       function recordMatchStats(leftWon) {
         const recorded = applyMatchStats({
           statsDB,
@@ -1046,10 +835,10 @@ import {
           }
 
           if (!networkControlled) {
-            updateHumanPaddles(dt);
+            localSimulation.updateHumanPaddles(dt);
             updateRogyPaddles(activePaddles, dt);
             updateAIPaddles(activePaddles, ball, dt);
-            updateBallAndCollisions(dt);
+            localSimulation.updateBallAndCollisions(dt);
             updateDebugTelemetry();
           }
         }
@@ -1278,11 +1067,7 @@ import {
           if (menuScreen) menuScreen.setStatsDB(statsDB);
           if (settingsScreen) settingsScreen.setStatsDB(statsDB);
           if (statsScreen) statsScreen.setStatsDB(statsDB);
-          try {
-            localStorage.setItem(STORAGE_STATS_KEY, JSON.stringify(statsDB));
-          } catch (error) {
-            console.warn('No se pudieron actualizar las estadisticas locales.', error);
-          }
+          persistence.saveNetworkStatsDB();
           updateMenuUI();
         },
         beginNetworkMatch,
@@ -1333,7 +1118,7 @@ import {
         settingsScreen = createSettingsScreen({
           settings,
           statsDB,
-          serverSyncAvailable,
+          serverSyncAvailable: persistence.isServerSyncAvailable(),
           arenaContainer,
           saveSettings,
           saveStatsDB,
