@@ -5,7 +5,7 @@
 - `frontend/`: página, estilos e interfaz que se ejecutan en el navegador.
 - `backend/`: servidor HTTP, persistencia y partidas multijugador en red local.
 - `shared/`: constantes y reglas físicas que comparten el navegador y el servidor.
-- `data/`: datos persistidos, incluidos ajustes y perfiles.
+- `data/`: datos persistidos locales, incluidos ajustes y perfiles; el archivo de guardado no se versiona.
 - `test/`: pruebas automatizadas.
 
 El motor local se ejecuta en el navegador; el motor de las partidas multijugador en red local se ejecuta en el servidor. No son el mismo motor. Mantén en `shared/` únicamente las reglas que necesiten ambos lados.
@@ -38,7 +38,7 @@ El motor local se ejecuta en el navegador; el motor de las partidas multijugador
 - **Persistencia local y sincronización de ajustes/perfiles:** `frontend/js/gameDataPersistence.js`; `frontend/js/state.js` contiene el transporte HTTP del navegador.
 - **Renderizado del canvas:** `frontend/js/game/canvasRenderer.js`; **controles de juego:** `frontend/js/game/inputController.js`; **construcción de palas y consultas de partida:** `frontend/js/game/localMatch.js`.
 - **Comunicación del navegador con las salas multijugador:** `frontend/js/network.js`.
-- **Datos actuales:** `data/pong_datos.json`.
+- **Archivo de guardado local:** `data/pong_datos.json` (ignorado por Git; una instalación nueva lo crea al guardar).
 
 ## Organización por carpetas
 
@@ -51,8 +51,7 @@ backend/
   matchResults.js
   serverConfig.js
   server.js
-data/
-  pong_datos.json
+data/ # directorio local; los datos no se versionan
 docs/
   arquitectura.md
   debug-y-pruebas.md

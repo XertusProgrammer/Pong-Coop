@@ -2,6 +2,7 @@
 
 ## 2026-12-07
 
+- Se excluyó `data/pong_datos.json` de GitHub sin cambiar el guardado local. Cada instalación conserva su propio archivo y una nueva comienza sin datos guardados. Verificación: pruebas HTTP y regla de exclusión de Git.
 - Se separaron la simulación local, la persistencia del navegador, las rutas y el almacenamiento HTTP, y el guardado de estadísticas online. Se centralizaron reglas compartidas de física, contadores y códigos de amigo, manteniendo las diferencias entre motores local y de red. Se actualizaron el mapa de arquitectura y las comprobaciones del build. Verificación: 63 pruebas aprobadas, incluidas pruebas de arquitectura y contrato de comportamiento; `npm run build` correcto.
 
 ## 2026-12-04

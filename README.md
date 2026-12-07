@@ -21,3 +21,5 @@ Para jugar en multijugador, conecta ambos dispositivos a la misma red local y us
 - **Frontend:** interfaz y partidas locales.
 - **Backend:** servidor, salas multijugador y simulación de las partidas en red.
 - **Shared:** reglas físicas y constantes compartidas por cliente y servidor.
+
+Los ajustes, perfiles y estadísticas se guardan en `data/pong_datos.json`, un archivo local que no se incluye en GitHub. Una instalación nueva empieza sin datos guardados y crea su propio archivo al guardar.
