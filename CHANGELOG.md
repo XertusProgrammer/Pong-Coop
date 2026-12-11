@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 2026-12-11
+
+- Se excluyó `Cambios a añadir.txt` de Git para que no se incluya en los cambios del proyecto.
+
 ## 2026-12-07
 
 - Se normalizó el esquema de guardado a la versión 2: se añadió `schemaVersion`, se agruparon jugador activo, arena, pelota y audio, se separaron identidad, apariencia, desbloqueos, recursos y sonidos de cada perfil, y se uniformaron los contenedores de estadísticas por modo. Se eliminó el avatar Base64 duplicado dentro del JSON y se creó [data/avatars/XERTUS.webp](./data/avatars/XERTUS.webp); las migraciones permiten seguir cargando datos con el esquema anterior. Verificación: 63 pruebas aprobadas y validación completa del esquema.
