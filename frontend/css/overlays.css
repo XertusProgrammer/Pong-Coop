@@ -119,6 +119,15 @@
   text-shadow: 0 0 12px rgba(0, 243, 255, 0.42);
 }
 
+.multiplayer-room-panel > #multiplayerCopyRoomCode {
+  display: block;
+  margin: 0 auto 0.75rem;
+}
+
+.multiplayer-room-panel > #multiplayerCopyRoomCode.hidden {
+  display: none !important;
+}
+
 .multiplayer-players {
   display: grid;
   gap: 0.4rem;

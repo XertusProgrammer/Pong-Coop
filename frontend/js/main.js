@@ -898,6 +898,9 @@ import {
           pointerControl,
           getGameState: () => gameState,
           getDebugMode: () => debugMode,
+          canToggleDebug: () => !networkControlled || networkSlot === 0,
+          getNetworkControlled: () => networkControlled,
+          getNetworkSlot: () => networkSlot,
           getActivePaddles: () => activePaddles,
           getMatchConfig: () => matchConfig,
           getBall: () => ball,
@@ -912,9 +915,11 @@ import {
             debugMode = !debugMode;
             if (debugMode && (gameState === 'playing' || gameState === 'paused')) {
               usedDebugInCurrentMatch = true;
+              if (networkControlled && networkSlot === 0) window.PongNetwork?.markDebugUsed();
             }
             debugPanel.classList.toggle('hidden', !debugMode);
           },
+          onDebugAction: (action) => window.PongNetwork?.sendDebugAction(action),
           onPause: togglePause
         });
       }
@@ -1039,7 +1044,7 @@ import {
           winnerTitle.textContent = localWon ? 'VICTORIA COOPERATIVA' : 'DERROTA';
           winnerTitle.style.color = localWon ? '#39ff14' : '#ff007f';
         }
-        debugVictoryBanner.classList.add('hidden');
+        debugVictoryBanner.classList.toggle('hidden', !result.debug);
         finalScoreP1.textContent = result.leftScore;
         finalScoreP2.textContent = result.rightScore;
         finalScoreP1.style.color = networkPlayers[0]?.color || '#00f3ff';
@@ -1180,7 +1185,8 @@ import {
           arenaOptions,
           debugElements: { dbgSpeed, dbgHits, dbgPhase, dbgPaddleSize, dbgAILapse },
           getState: () => ({
-            settings, networkVisuals, matchConfig, ball, activePaddles, shakeTime, gameState, shakeIntensity, particles, debugMode
+            settings, networkVisuals, matchConfig, ball, activePaddles, shakeTime, gameState, shakeIntensity, particles, debugMode,
+            networkControlled
           })
         });
         buildPaddlesForMatch = createPaddleBuilder({

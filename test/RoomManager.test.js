@@ -80,6 +80,83 @@ test('pairs saved profiles and starts only after both clients are ready', async 
   manager.leaveRoom(first, 'test cleanup');
 });
 
+test('loads equipped appearances from schema v2 profiles for both room players', async () => {
+  const data = {
+    settings: {},
+    statsDB: {
+      XERTUS: {
+        identity: {},
+        appearance: {
+          color: '#dc143c',
+          lurk: { unlocked: true, equipped: true },
+          roger: { unlocked: false, equipped: false }
+        }
+      },
+      MONST: {
+        identity: {},
+        appearance: {
+          color: '#ff6a00',
+          lurk: { unlocked: false, equipped: false },
+          roger: { unlocked: true, equipped: true }
+        }
+      }
+    }
+  };
+  const store = { async read() { return structuredClone(data); } };
+  const roomMessages = [];
+  const io = { to: (room) => ({ emit: (name, payload) => roomMessages.push({ room, name, payload }) }) };
+  const manager = new RoomManager(io, store);
+  const first = createSocket('first');
+  const second = createSocket('second');
+
+  await manager.createRoom(first, { mode: '1v1', profileName: 'XERTUS' });
+  const code = first.received.at(-1).payload.code;
+  await manager.joinRoom(second, { code, profileName: 'MONST' });
+  manager.setReady(first, { ready: true });
+  manager.setReady(second, { ready: true });
+
+  assert.deepEqual(manager.rooms.get(code).engine.paddles.map((paddle) => ({
+    color: paddle.color,
+    hasLurkSkin: paddle.hasLurkSkin,
+    hasRogerSkin: paddle.hasRogerSkin
+  })), [
+    { color: '#dc143c', hasLurkSkin: true, hasRogerSkin: false },
+    { color: '#ff6a00', hasLurkSkin: false, hasRogerSkin: true }
+  ]);
+  manager.leaveRoom(first, 'test cleanup');
+});
+
+test('only the room creator can use network debug and debug matches are not recorded', async () => {
+  const { manager, roomMessages, store } = createHarness();
+  let savedStats = false;
+  store.update = async () => {
+    savedStats = true;
+  };
+  const first = createSocket('first');
+  const second = createSocket('second');
+
+  await manager.createRoom(first, { mode: '1v1', profileName: 'XERTUS' });
+  const code = first.received.at(-1).payload.code;
+  await manager.joinRoom(second, { code, profileName: 'MONST' });
+  manager.setReady(first, { ready: true });
+  manager.setReady(second, { ready: true });
+
+  const room = manager.rooms.get(code);
+  const initialHeight = room.engine.paddles[0].height;
+  manager.receiveDebugAction(second, { action: 'paddle-grow' });
+  assert.equal(room.engine.paddles[0].height, initialHeight);
+  manager.receiveDebugAction(first, { action: 'paddle-grow' });
+  assert.equal(room.engine.paddles[0].height, initialHeight + 15);
+  manager.receiveDebugAction(first, { action: 'rally-boost' });
+  assert.equal(room.engine.rallyHits, 5);
+  await manager.finishRoom(room, {
+    winner: 'left', leftScore: 5, rightScore: 0, maxRally: 5, maxSpeedMult: 1.5
+  });
+  assert.equal(roomMessages.find((message) => message.name === 'game-over').payload.debug, true);
+  assert.equal(savedStats, false);
+  manager.leaveRoom(first, 'test cleanup');
+});
+
 test('rejects invalid profiles, duplicate room creation, and joining a full room', async () => {
   const { manager } = createHarness();
   const first = createSocket('first');

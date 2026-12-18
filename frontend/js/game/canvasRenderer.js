@@ -419,15 +419,19 @@ export function createCanvasRenderer({ ctx, arenaOptions, getState, debugElement
       }
 
       function updateDebugTelemetry() {
-        const { debugMode, ball, matchConfig, activePaddles } = getState();
+        const { debugMode, ball, matchConfig, activePaddles, networkControlled } = getState();
         if (!debugMode) return;
         dbgSpeed.textContent = `${Math.round(ball.speed)} px/s`;
         dbgHits.textContent = String(matchConfig.rallyHits);
         dbgPhase.textContent = ball.lurkBoosted ? '⚡ LURK +42%' : (matchConfig.rallyHits >= 10 ? 'SOBRECARGA' : 'NORMAL');
         dbgPhase.style.color = ball.lurkBoosted ? '#fbbf24' : '#00f3ff';
 
-        const p1 = activePaddles.find((p) => p.control === 'p1');
-        const p2 = activePaddles.find((p) => p.control === 'p2');
+        const p1 = networkControlled
+          ? activePaddles.find((p) => p.networkPlayerIndex === 0) || activePaddles[0]
+          : activePaddles.find((p) => p.control === 'p1');
+        const p2 = networkControlled
+          ? activePaddles.find((p) => p.networkPlayerIndex === 1) || activePaddles[1]
+          : activePaddles.find((p) => p.control === 'p2');
         dbgPaddleSize.textContent = p2
           ? `J1:${Math.round(p1?.height || 0)}px | J2:${Math.round(p2.height)}px`
           : `J1:${Math.round(p1?.height || 0)}px`;

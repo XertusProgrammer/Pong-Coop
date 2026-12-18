@@ -7,6 +7,9 @@ export function bindGameInputEvents({
   pointerControl,
   getGameState,
   getDebugMode,
+  canToggleDebug,
+  getNetworkControlled,
+  getNetworkSlot,
   getActivePaddles,
   getMatchConfig,
   getBall,
@@ -14,6 +17,7 @@ export function bindGameInputEvents({
   countHumanPlayersInMatch,
   onMenuDebugToggle,
   onDebugToggle,
+  onDebugAction,
   onPause
 }) {
   window.addEventListener('keydown', (event) => {
@@ -25,7 +29,7 @@ export function bindGameInputEvents({
     }
 
     if (event.shiftKey && event.code === 'KeyD') {
-      onDebugToggle();
+      if (canToggleDebug()) onDebugToggle();
       return;
     }
 
@@ -36,6 +40,21 @@ export function bindGameInputEvents({
     const ball = getBall();
 
     if (debugMode && gameState === 'playing') {
+      const networkAction = event.key === '+' || event.key === '=' || event.code === 'NumpadAdd'
+        ? 'paddle-grow'
+        : event.key === '-' || event.code === 'NumpadSubtract'
+          ? 'paddle-shrink'
+          : event.key === '0' || event.code === 'Numpad0'
+            ? 'paddle-reset'
+            : event.code === 'KeyB'
+              ? 'rally-boost'
+              : event.code === 'KeyR' ? 'rally-reset' : null;
+      if (getNetworkControlled() && getNetworkSlot() === 0 && networkAction) {
+        onDebugAction(networkAction);
+        event.preventDefault();
+        return;
+      }
+      if (getNetworkControlled()) return;
       const p1 = activePaddles.find((paddle) => paddle.control === 'p1');
       if (p1 && (event.key === '+' || event.key === '=' || event.code === 'NumpadAdd')) {
         p1.height += 15;

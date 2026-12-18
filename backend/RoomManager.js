@@ -1,9 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import GameEngine from './GameEngine.js';
 import { updateOnlineMatchStats } from './matchResults.js';
+import { normalizeDataForRuntime } from '../shared/dataSchema.js';
+import { BALL_BASE_SPEED } from '../shared/game/constants.js';
+import { clampPaddleY, getRallyBallSpeed } from '../shared/game/physics.js';
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const DIFFICULTIES = new Set(['easy', 'normal', 'hard']);
+const DEBUG_ACTIONS = new Set([
+  'enabled', 'paddle-grow', 'paddle-shrink', 'paddle-reset', 'rally-boost', 'rally-reset'
+]);
 const DEFAULT_ROOM_VISUALS = Object.freeze({
   arenaTheme: 'neon',
   arenaBorderColor: '#00f3ff',
@@ -66,6 +72,7 @@ export default class RoomManager {
     });
     socket.on('player-ready', (payload) => this.setReady(socket, payload));
     socket.on('player-input', (payload) => this.receiveInput(socket, payload));
+    socket.on('debug-action', (payload) => this.receiveDebugAction(socket, payload));
     socket.on('leave-room', () => this.leaveRoom(socket, 'El otro dispositivo salió de la sala.'));
     socket.on('disconnect', () => this.leaveRoom(socket, 'Se perdió la conexión del otro dispositivo.'));
   }
@@ -91,7 +98,7 @@ export default class RoomManager {
   async resolveProfile(name) {
     const profileName = normalizeProfileName(name);
     if (!profileName) return null;
-    const data = await this.dataStore.read();
+    const data = normalizeDataForRuntime(await this.dataStore.read());
     const record = data.statsDB?.[profileName];
     if (!record) return null;
     return {
@@ -124,6 +131,7 @@ export default class RoomManager {
       engine: null,
       timer: null,
       started: false,
+      debugUsed: false,
       closed: false
     };
     this.rooms.set(code, room);
@@ -221,10 +229,49 @@ export default class RoomManager {
     });
   }
 
+  receiveDebugAction(socket, payload = {}) {
+    const entry = this.playerRooms.get(socket.id);
+    if (!entry || entry.index !== 0 || !entry.room.started || !entry.room.engine ||
+        entry.room.engine.ended || !payload || typeof payload !== 'object' ||
+        !DEBUG_ACTIONS.has(payload.action)) return;
+
+    const { room } = entry;
+    room.debugUsed = true;
+    if (payload.action === 'enabled') return;
+
+    const engine = room.engine;
+    if (payload.action.startsWith('paddle-')) {
+      const paddle = room.mode === 'custom'
+        ? engine.paddles.find((candidate) => candidate.networkPlayerIndex === 0)
+        : engine.paddles[0];
+      if (!paddle) return;
+      if (payload.action === 'paddle-grow') paddle.height += 15;
+      if (payload.action === 'paddle-shrink') paddle.height = Math.max(1, paddle.height - 15);
+      if (payload.action === 'paddle-reset') paddle.height = paddle.baseHeight;
+      paddle.y = clampPaddleY(paddle.y, paddle.height);
+      return;
+    }
+
+    const speedFactor = room.mode === 'custom' || room.mode === '1v1'
+      ? (room.mode === 'custom' ? 122 : 108)
+      : ({ easy: 84, normal: 108, hard: 122 })[room.difficulty];
+    engine.rallyHits = payload.action === 'rally-boost' ? engine.rallyHits + 5 : 0;
+    engine.ball.speed = payload.action === 'rally-boost'
+      ? getRallyBallSpeed(engine.rallyHits, speedFactor)
+      : BALL_BASE_SPEED;
+    const angle = Math.atan2(engine.ball.vy, engine.ball.vx);
+    engine.ball.vx = Math.cos(angle) * engine.ball.speed;
+    engine.ball.vy = Math.sin(angle) * engine.ball.speed;
+  }
+
   async finishRoom(room, result) {
     if (room.closed) return;
     if (room.timer) clearInterval(room.timer);
     room.timer = null;
+    if (room.debugUsed) {
+      this.io.to(room.code).emit('game-over', { ...result, debug: true });
+      return;
+    }
     try {
       const updatedData = await this.dataStore.update((data) => updateOnlineMatchStats(data, room, result));
       this.io.to(room.code).emit('game-over', { ...result, data: updatedData });

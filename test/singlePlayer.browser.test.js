@@ -789,7 +789,15 @@ test('single-player browser workflows', {
     });
 
     await t.test('dos clientes crean, inician y abandonan una partida multijugador en vivo', async () => {
-      await withApp(browser, createGameData(), async (hostPage, server) => {
+      const multiplayerData = createGameData();
+      multiplayerData.settings.p1Color = '#123456';
+      multiplayerData.settings.p1LurkSkin = true;
+      multiplayerData.statsDB.ROOKIE.color = '#123456';
+      multiplayerData.statsDB.ROOKIE.lurkUnlocked = true;
+      multiplayerData.statsDB.ROOKIE.lurkSkin = true;
+      multiplayerData.statsDB.VETERAN.color = '#ff6a00';
+      multiplayerData.statsDB.VETERAN.rogerSkin = true;
+      await withApp(browser, multiplayerData, async (hostPage, server) => {
         const joinPage = await hostPage.context().newPage();
         const joinPageErrors = [];
         joinPage.on('pageerror', (error) => joinPageErrors.push(error.message));
@@ -806,6 +814,14 @@ test('single-player browser workflows', {
           await hostPage.locator('#multiplayerCreateRoom').click();
           await hostPage.locator('#multiplayerRoomPanel').waitFor({ state: 'visible' });
           const roomCode = await hostPage.locator('#multiplayerRoomCodeDisplay').innerText();
+          assert.equal(await hostPage.locator('#multiplayerCopyRoomCode').isVisible(), true);
+          await hostPage.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: server.baseUrl });
+          await hostPage.locator('#multiplayerCopyRoomCode').click();
+          await hostPage.locator('#multiplayerCopyRoomCode').waitFor({ state: 'visible' });
+          await hostPage.waitForFunction(() =>
+            document.querySelector('#multiplayerCopyRoomCode').textContent.includes('COPIADO')
+          );
+          assert.equal(await hostPage.evaluate(() => navigator.clipboard.readText()), roomCode);
 
           await joinPage.locator('#btnMultiplayerLobby').click();
           await joinPage.locator('#multiplayerShowJoin').click();
@@ -819,6 +835,7 @@ test('single-player browser workflows', {
           await joinPage.locator('#multiplayerRoomCode').fill(roomCode);
           await joinPage.locator('#multiplayerJoinRoom').click();
           await joinPage.locator('#multiplayerRoomPanel').waitFor({ state: 'visible' });
+          assert.equal(await joinPage.locator('#multiplayerCopyRoomCode').isVisible(), false);
 
           await hostPage.evaluate(() => {
             window.__testNetworkSnapshots = [];
@@ -838,6 +855,21 @@ test('single-player browser workflows', {
             joinPage.waitForFunction(() => window.PongGameApi.isNetworkControlled())
           ]);
           await hostPage.waitForFunction(() => window.__testNetworkSnapshots.length > 0);
+
+          const startingPaddles = await hostPage.evaluate(() => window.__testNetworkSnapshots.at(-1).paddles);
+          assert.equal(startingPaddles[0].color, '#123456');
+          assert.equal(startingPaddles[0].hasLurkSkin, true);
+          assert.equal(startingPaddles[1].color, '#ff6a00');
+          assert.equal(startingPaddles[1].hasRogerSkin, true);
+
+          await hostPage.keyboard.press('Shift+D');
+          await hostPage.locator('#debugPanel').waitFor({ state: 'visible' });
+          await joinPage.keyboard.press('Shift+D');
+          assert.equal(await joinPage.locator('#debugPanel').isVisible(), false);
+          await hostPage.keyboard.press('=');
+          await hostPage.waitForFunction((initialHeight) =>
+            window.__testNetworkSnapshots.at(-1).paddles[0].height === initialHeight + 15,
+          startingPaddles[0].height);
 
           const initialY = await hostPage.evaluate(() => window.__testNetworkSnapshots.at(-1).paddles[0].y);
           await hostPage.keyboard.down('ArrowUp');

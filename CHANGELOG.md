@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 2026-12-18
+
+- Se corrigió la carga de las apariencias de perfiles multijugador guardados con el esquema actual, por lo que cada participante conserva el color y la pala que tiene equipados. El anfitrión ahora puede usar el modo debug durante la partida en red, incluidos los ajustes de pala y velocidad; el segundo jugador no puede activarlo y las partidas con debug no guardan estadísticas. Se añadió al anfitrión un botón para copiar el código de sala y se retiró esa función de la lista local de pendientes. Verificación: 65 pruebas aprobadas, incluida la prueba de navegador con dos clientes, y `npm run build` correcto.
+
 ## 2026-12-11
 
 - Se excluyó `Cambios a añadir.txt` de Git para que no se incluya en los cambios del proyecto.

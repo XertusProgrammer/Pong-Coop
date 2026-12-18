@@ -14,7 +14,7 @@ El modo Personalizado permite ajustar hasta tres participantes por equipo. Los m
 
 En **Configuración** puedes editar por separado los datos, el color y la pala de cada jugador. La pestaña **Sonidos** permite elegir por jugador el audio al marcar un gol y al ganar, y escuchar una vista previa de cada uno. Por ahora solo está disponible el sonido por defecto; se añadirán más opciones próximamente. La edad es opcional y debe estar entre 3 y 120 años; el código de amigo lo asigna el juego. Algunas palas y colores se desbloquean al progresar.
 
-La sección de arena permite elegir el mapa y el color del borde. Por ahora solo están disponibles el mapa Clásico y el borde cian clásico. Para la pelota, el único aspecto disponible es Simple. En partidas multijugador se usan los aspectos del anfitrión de la sala.
+La sección de arena permite elegir el mapa y el color del borde. Por ahora solo están disponibles el mapa Clásico y el borde cian clásico. Para la pelota, el único aspecto disponible es Simple. En partidas multijugador cada perfil usa su color y pala equipados; el mapa y el borde corresponden a la configuración del anfitrión. Al crear una sala, el anfitrión puede copiar el código desde la sala de espera.
 
 ## Controles
 
@@ -22,6 +22,7 @@ La sección de arena permite elegir el mapa y el color del borde. Por ahora solo
 - **Dos jugadores o cooperativo local:** el jugador 1 usa `W` / `S` y el jugador 2 usa `↑` / `↓`.
 - **Pausa:** botón de pausa, `Espacio`, `P` o `Escape`.
 - **Multijugador:** usa los controles en pantalla del dispositivo que controla tu pala.
+- **Debug:** el anfitrión de una sala multijugador puede abrir el panel con `Shift + D`. Mientras está activo, `+` / `-` / `0` ajustan o restauran el tamaño de su pala y `B` / `R` aumentan o reinician la velocidad de la pelota; una partida con debug no guarda estadísticas.
 
 ## Dificultad y desbloqueables
 

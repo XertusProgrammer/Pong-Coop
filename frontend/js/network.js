@@ -23,6 +23,7 @@ export function initializeNetwork(gameApi) {
   const joinProfileSelect = document.getElementById('multiplayerJoinProfile');
   const roomCodeInput = document.getElementById('multiplayerRoomCode');
   const roomCodeDisplay = document.getElementById('multiplayerRoomCodeDisplay');
+  const copyRoomCodeButton = document.getElementById('multiplayerCopyRoomCode');
   const roomPanel = document.getElementById('multiplayerRoomPanel');
   const roomStatus = document.getElementById('multiplayerRoomStatus');
   const playerList = document.getElementById('multiplayerPlayers');
@@ -87,6 +88,7 @@ export function initializeNetwork(gameApi) {
     readyButton.textContent = 'MARCAR COMO LISTO';
     playerList.replaceChildren();
     roomCodeDisplay.textContent = '';
+    copyRoomCodeButton.classList.add('hidden');
   }
 
   function enterRoom(payload) {
@@ -97,6 +99,8 @@ export function initializeNetwork(gameApi) {
     joinScreen.classList.add('hidden');
     roomPanel.classList.remove('hidden');
     roomCodeDisplay.textContent = payload.code;
+    copyRoomCodeButton.classList.toggle('hidden', payload.slot !== 0);
+    copyRoomCodeButton.textContent = 'COPIAR CÓDIGO';
     roomStatus.textContent = 'Esperando al segundo jugador...';
     renderLobbyPlayers(playerList, payload.players || [], payload.slot);
     showError('');
@@ -186,6 +190,38 @@ export function initializeNetwork(gameApi) {
   readyButton.addEventListener('click', () => {
     if (!roomInfo) return;
     socket.emit('player-ready', { ready: !ready });
+  });
+
+  copyRoomCodeButton.addEventListener('click', async () => {
+    if (!roomInfo || roomInfo.slot !== 0) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(roomInfo.code);
+      } else {
+        const temporaryInput = document.createElement('textarea');
+        temporaryInput.value = roomInfo.code;
+        temporaryInput.setAttribute('readonly', '');
+        temporaryInput.style.position = 'fixed';
+        temporaryInput.style.opacity = '0';
+        document.body.append(temporaryInput);
+        let copied = false;
+        try {
+          temporaryInput.focus();
+          temporaryInput.select();
+          copied = document.execCommand('copy');
+        } finally {
+          temporaryInput.remove();
+        }
+        if (!copied) throw new Error('El navegador no permitió copiar el código.');
+      }
+      copyRoomCodeButton.textContent = 'CÓDIGO COPIADO';
+      window.setTimeout(() => {
+        if (roomInfo) copyRoomCodeButton.textContent = 'COPIAR CÓDIGO';
+      }, 1600);
+    } catch (error) {
+      console.error('No se pudo copiar el código de la sala.', error);
+      showError('No se pudo copiar el código. Selecciónalo y cópialo manualmente.');
+    }
   });
 
   closeButton.addEventListener('click', () => {
@@ -288,6 +324,12 @@ export function initializeNetwork(gameApi) {
   window.PongNetwork = {
     socket,
     openLobby,
+    markDebugUsed: () => {
+      if (roomActive && roomInfo?.slot === 0) socket.emit('debug-action', { action: 'enabled' });
+    },
+    sendDebugAction: (action) => {
+      if (roomActive && roomInfo?.slot === 0) socket.emit('debug-action', { action });
+    },
     leave: () => {
       if (roomInfo) socket.emit('leave-room');
       resetLobby();
