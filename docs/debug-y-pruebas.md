@@ -30,7 +30,7 @@ Desde la carpeta del proyecto:
 - `npm run test:integration`: ejecuta las pruebas de integración de `tests/integration/`.
 - `npm run test:e2e`: ejecuta los flujos de navegador de `tests/e2e/`.
 - `npm run test:architecture`: ejecuta las comprobaciones de estructura de `tests/architecture/`.
-- `npm run build`: comprueba la sintaxis de los módulos del proyecto.
+- `npm run build`: comprueba la sintaxis de los módulos de la aplicación; la prueba arquitectónica verifica que todos los archivos JavaScript de `frontend/js/` estén incluidos.
 
 ### Navegadores de Playwright
 

@@ -27,6 +27,10 @@ Los requisitos detallados y las opciones para dependencias del sistema están en
 - [Debug y pruebas](docs/debug-y-pruebas.md): herramientas de depuración dentro del juego y comandos de verificación.
 - [Arquitectura y mapa del código](docs/arquitectura.md): estructura del proyecto y dónde modificar cada aspecto.
 
+## Desarrollo
+
+`npm run build` comprueba la sintaxis de los módulos de la aplicación y `npm test` ejecuta la suite completa, incluidas las pruebas de arquitectura y navegador. Para ejecutar solo pruebas unitarias, de integración, E2E o de arquitectura, consulta [Debug y pruebas](docs/debug-y-pruebas.md).
+
 ## Resumen
 
 - **Frontend:** interfaz y partidas locales.

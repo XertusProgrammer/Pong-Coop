@@ -2,6 +2,10 @@
 
 ## 2026-12-25
 
+- Se actualizó el README con las comprobaciones de desarrollo y el mapa de arquitectura con los módulos recientes de partida, efectos y red, además de los límites de las APIs y hooks de prueba. La guía de debug ahora aclara la cobertura del build. Verificación: `npm run build`, `npm test` (120 pruebas), `npm run test:architecture` (4 pruebas) y `git diff --check` aprobados.
+
+## 2026-12-25
+
 - Se añadió una comprobación arquitectónica para exigir que el script `build` revise sintácticamente todos los archivos JavaScript de `frontend/js/`, y un favicon SVG de Pong en `frontend/index.html`. Verificación: build correcto, `npm test` con 120 pruebas aprobadas, `npm run test:architecture` con 4 pruebas aprobadas y `git diff --check` limpio.
 
 ## 2026-12-25
