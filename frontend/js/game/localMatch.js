@@ -1,6 +1,7 @@
 import {
   AI_FIXED_COLOR,
   AI_PROFILES,
+  BALL_BASE_SPEED,
   HUMAN_PADDLE_SIZES,
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
@@ -13,8 +14,32 @@ import {
   ROGY_COMPANION_COLOR,
   ROGY_PADDLE_HEIGHT,
   ROGY_PADDLE_WIDTH,
-  ROGY_SPEED_PROFILES
+  ROGY_SPEED_PROFILES,
+  SERVE_DELAY_SECONDS
 } from '../../../shared/game/constants.js';
+
+export function createBallReset(directionToRight, withDelay = false, randomValue = Math.random()) {
+  const angle = (randomValue * 0.7 - 0.35);
+  const dirX = directionToRight ? 1 : -1;
+
+  return {
+    ball: {
+      x: LOGICAL_WIDTH / 2,
+      y: LOGICAL_HEIGHT / 2,
+      speed: BALL_BASE_SPEED,
+      lurkBoosted: false,
+      trail: [],
+      vx: Math.cos(angle) * BALL_BASE_SPEED * dirX,
+      vy: Math.sin(angle) * BALL_BASE_SPEED
+    },
+    matchConfig: {
+      rallyHits: 0,
+      lastHitterControl: null,
+      coopPassPending: false,
+      serveDelayTimer: withDelay ? SERVE_DELAY_SECONDS : 0
+    }
+  };
+}
 
 export function getSpeedFactorForMatch(matchConfig) {
   if (matchConfig.mode === 'custom') return 122;

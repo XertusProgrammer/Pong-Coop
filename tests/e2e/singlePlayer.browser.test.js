@@ -99,6 +99,9 @@ async function withApp(browser, initialData, callback, options = {}) {
 
   try {
     context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    await context.addInitScript(() => {
+      window.__PONG_ENABLE_TEST_HOOKS__ = true;
+    });
     const page = await context.newPage();
     page.on('pageerror', (error) => pageErrors.push(error.message));
     await page.addInitScript(() => {
@@ -166,7 +169,7 @@ async function withApp(browser, initialData, callback, options = {}) {
     }, initialData);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(
-      (name) => window.PongGameApi?.getProfiles().settings.p1Name === name &&
+      (name) => window.__testGameApi?.getProfiles().settings.p1Name === name &&
         !document.querySelector('#menuOverlay').classList.contains('hidden') &&
         document.querySelector('#modeBadge').textContent.includes('1 vs IA'),
       initialData.settings.p1Name,
@@ -496,7 +499,7 @@ test('single-player browser workflows', {
         assert.equal(await page.locator('#profileVictorySound option').count(), 1);
         assert.equal(await page.locator('#profileVictorySound').inputValue(), 'default');
         await page.evaluate(() => {
-          const settings = window.PongGameApi.getProfiles().settings;
+          const settings = window.__testGameApi.getProfiles().settings;
           settings.muted = false;
           settings.volume = 100;
           window.__testAudioStarts = 0;
@@ -508,7 +511,7 @@ test('single-player browser workflows', {
         const victoryPreviewOscillators = await page.evaluate(() => window.__testAudioStarts);
         assert.ok(victoryPreviewOscillators - goalPreviewOscillators >= 4, 'la vista previa de victoria debe reproducir su fanfarria');
         await page.evaluate(() => {
-          const settings = window.PongGameApi.getProfiles().settings;
+          const settings = window.__testGameApi.getProfiles().settings;
           settings.muted = true;
           settings.volume = 0;
         });
@@ -546,7 +549,7 @@ test('single-player browser workflows', {
         await page.locator('#swatchesP1 [data-hex="#ffe600"]').click();
         assert.equal(await page.locator('#swatchesP1 [data-hex="#ffe600"]').getAttribute('class').then((className) => className.includes('selected')), true);
         await page.locator('#btnCancelSettings').click();
-        assert.equal(await page.evaluate(() => window.PongGameApi.getProfiles().settings.p1Name), 'ROOKIE');
+        assert.equal(await page.evaluate(() => window.__testGameApi.getProfiles().settings.p1Name), 'ROOKIE');
 
         await page.locator('#btnOpenSettings').click();
         await page.locator('#nameP1').fill(' veteran ');
@@ -615,7 +618,7 @@ test('single-player browser workflows', {
         await page.locator('#swatchesP1 [data-hex="#39ff14"]').click();
         await page.locator('#btnCloseSettings').click();
         await page.waitForFunction(() => {
-          const settings = window.PongGameApi.getProfiles().settings;
+          const settings = window.__testGameApi.getProfiles().settings;
           return settings.p1Color === '#39ff14' && settings.p2Color === '#39ff14';
         });
       }, { mockAudio: true });
@@ -623,7 +626,7 @@ test('single-player browser workflows', {
 
     await t.test('guardado antiguo no conserva una skin ni color de jefe sin desbloqueo', async () => {
       await withApp(browser, createGameData('ROOKIE', { invalidExclusiveSettings: true }), async (page) => {
-        const settings = await page.evaluate(() => window.PongGameApi.getProfiles().settings);
+        const settings = await page.evaluate(() => window.__testGameApi.getProfiles().settings);
         assert.equal(settings.difficulty, 'easy');
         assert.equal(settings.p1LurkSkin, false);
         assert.notEqual(settings.p1Color.toLowerCase(), '#dc143c');
@@ -744,7 +747,7 @@ test('single-player browser workflows', {
         assert.match(await page.locator('.profile-empty-state').innerText(), /Sin perfiles humanos activos/);
         await page.locator('#btnStartGame').click();
 
-        const savedSettings = await page.evaluate(() => window.PongGameApi.getProfiles().settings);
+        const savedSettings = await page.evaluate(() => window.__testGameApi.getProfiles().settings);
         assert.equal(savedSettings.customMatch.spectator, true);
         assert.equal(savedSettings.customMatch.leftTeam.some((slot) => slot.type === 'p1' || slot.type === 'p2'), false);
         assert.equal(savedSettings.customMatch.rightTeam.some((slot) => slot.type === 'p1' || slot.type === 'p2'), false);
@@ -777,17 +780,17 @@ test('single-player browser workflows', {
     await t.test('volumen y silencio se mantienen dentro de 0-150 por ciento', async () => {
       await withApp(browser, createGameData(), async (page) => {
         await page.locator('#btnAudio').click();
-        assert.equal(await page.evaluate(() => window.PongGameApi.getProfiles().settings.muted), false);
+        assert.equal(await page.evaluate(() => window.__testGameApi.getProfiles().settings.muted), false);
         await page.locator('#volSlider').evaluate((slider) => {
           slider.value = '0';
           slider.dispatchEvent(new Event('input', { bubbles: true }));
         });
-        assert.equal(await page.evaluate(() => window.PongGameApi.getProfiles().settings.volume), 0);
+        assert.equal(await page.evaluate(() => window.__testGameApi.getProfiles().settings.volume), 0);
         await page.locator('#volSlider').evaluate((slider) => {
           slider.value = '150';
           slider.dispatchEvent(new Event('input', { bubbles: true }));
         });
-        assert.equal(await page.evaluate(() => window.PongGameApi.getProfiles().settings.volume), 150);
+        assert.equal(await page.evaluate(() => window.__testGameApi.getProfiles().settings.volume), 150);
         assert.equal(await page.locator('#volPctLabel').innerText(), '150%');
       });
     });
@@ -839,8 +842,8 @@ test('single-player browser workflows', {
           await joinPage.goto(server.baseUrl, { waitUntil: 'domcontentloaded' });
           await authenticatePage(joinPage, 'e2e_join');
           await joinPage.waitForFunction(() =>
-            window.PongNetwork?.socket.connected &&
-            window.PongGameApi?.getProfiles().settings.p1Name === 'ROOKIE'
+            window.__testNetworkApi?.socket.connected &&
+            window.__testGameApi?.getProfiles().settings.p1Name === 'ROOKIE'
           );
 
           await hostPage.locator('#btnMultiplayerLobby').click();
@@ -874,10 +877,10 @@ test('single-player browser workflows', {
           await hostPage.evaluate(() => {
             window.__testNetworkSnapshots = [];
             window.__testRoomClosed = '';
-            window.PongNetwork.socket.on('game-state', (snapshot) => {
+            window.__testNetworkApi.socket.on('game-state', (snapshot) => {
               window.__testNetworkSnapshots.push(snapshot);
             });
-            window.PongNetwork.socket.on('room-closed', ({ message }) => {
+            window.__testNetworkApi.socket.on('room-closed', ({ message }) => {
               window.__testRoomClosed = message;
             });
           });
@@ -885,8 +888,8 @@ test('single-player browser workflows', {
           await hostPage.locator('#multiplayerReady').click();
           await joinPage.locator('#multiplayerReady').click();
           await Promise.all([
-            hostPage.waitForFunction(() => window.PongGameApi.isNetworkControlled()),
-            joinPage.waitForFunction(() => window.PongGameApi.isNetworkControlled())
+            hostPage.waitForFunction(() => window.__testGameApi.isNetworkControlled()),
+            joinPage.waitForFunction(() => window.__testGameApi.isNetworkControlled())
           ]);
           await hostPage.waitForFunction(() => window.__testNetworkSnapshots.length > 0);
 
@@ -915,9 +918,9 @@ test('single-player browser workflows', {
             await hostPage.keyboard.up('ArrowUp');
           }
 
-          await joinPage.evaluate(() => window.PongNetwork.socket.disconnect());
+          await joinPage.evaluate(() => window.__testNetworkApi.socket.disconnect());
           await hostPage.waitForFunction(() =>
-            !window.PongGameApi.isNetworkControlled() &&
+            !window.__testGameApi.isNetworkControlled() &&
             window.__testRoomClosed.includes('conexión')
           );
 

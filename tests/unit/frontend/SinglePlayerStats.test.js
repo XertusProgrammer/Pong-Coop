@@ -1,6 +1,58 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyMatchStats } from '../../../frontend/js/game/matchStats.js';
+import { applyMatchStats, resolveLocalMatchFinish } from '../../../frontend/js/game/matchStats.js';
+
+test('local finish resolves player and debug outcomes', () => {
+  const settings = { p1Name: 'P1', p2Name: 'P2', p1Color: '#00f3ff', p2Color: '#ff007f', customMatch: {} };
+  const baseMatch = { mode: '2p', isSpectator: false, isBossMatch: false, leftScore: 5, rightScore: 3, lastHitterControl: 'p1' };
+
+  const p1Result = resolveLocalMatchFinish({
+    leftWon: true,
+    matchConfig: baseMatch,
+    settings,
+    usedDebugInCurrentMatch: false,
+    debugMode: false,
+    p1VictorySound: 'p1-victory',
+    p2VictorySound: 'p2-victory'
+  });
+  assert.equal(p1Result.title, '¡GANA P1!');
+  assert.equal(p1Result.didWin, true);
+  assert.equal(p1Result.soundId, 'p1-victory');
+  assert.equal(p1Result.shouldRecordStats, true);
+
+  const p2Result = resolveLocalMatchFinish({
+    leftWon: false,
+    matchConfig: { ...baseMatch, lastHitterControl: 'p2' },
+    settings,
+    usedDebugInCurrentMatch: false,
+    debugMode: false,
+    p1VictorySound: 'p1-victory',
+    p2VictorySound: 'p2-victory'
+  });
+  assert.equal(p2Result.title, '¡GANA P2!');
+  assert.equal(p2Result.soundId, 'p2-victory');
+
+  const debugResult = resolveLocalMatchFinish({
+    leftWon: true,
+    matchConfig: baseMatch,
+    settings,
+    usedDebugInCurrentMatch: true,
+    debugMode: false
+  });
+  assert.equal(debugResult.matchUsedDebug, true);
+  assert.equal(debugResult.shouldRecordStats, false);
+
+  const aiResult = resolveLocalMatchFinish({
+    leftWon: false,
+    matchConfig: { ...baseMatch, mode: '1p', lastHitterControl: null },
+    settings,
+    usedDebugInCurrentMatch: false,
+    debugMode: false
+  });
+  assert.equal(aiResult.title, 'DERROTA');
+  assert.equal(aiResult.didWin, false);
+  assert.equal(aiResult.soundId, 'default');
+});
 
 function createProfile(name) {
   const bucket = () => ({ played: 0, wins: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, bestRally: 0 });

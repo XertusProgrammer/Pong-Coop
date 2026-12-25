@@ -23,12 +23,12 @@ async function registerAndLoad(page, server, username, data) {
   }, data);
   await page.reload({ waitUntil: 'domcontentloaded' });
   try {
-    await page.waitForFunction(() => window.PongNetwork?.socket.connected, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__testNetworkApi?.socket.connected, null, { timeout: 60000 });
   } catch (error) {
     const diagnostic = await page.evaluate(() => ({
       hasIo: typeof window.io,
-      hasNetwork: Boolean(window.PongNetwork),
-      connected: window.PongNetwork?.socket?.connected,
+      hasNetwork: Boolean(window.__testNetworkApi),
+      connected: window.__testNetworkApi?.socket?.connected,
       authHidden: document.querySelector('#authOverlay')?.classList.contains('hidden')
     }));
     throw new Error(`${error.message}; diagnostic=${JSON.stringify(diagnostic)}; pageErrors=${JSON.stringify(page.__testErrors)}`);
@@ -47,6 +47,12 @@ test('real Socket.IO clients create, join, ready and close a room', async (t) =>
   const server = await startIsolatedServer();
   const hostContext = await browser.newContext();
   const joinContext = await browser.newContext();
+  await hostContext.addInitScript(() => {
+    window.__PONG_ENABLE_TEST_HOOKS__ = true;
+  });
+  await joinContext.addInitScript(() => {
+    window.__PONG_ENABLE_TEST_HOOKS__ = true;
+  });
   const host = await hostContext.newPage();
   const join = await joinContext.newPage();
   try {
@@ -82,20 +88,20 @@ test('real Socket.IO clients create, join, ready and close a room', async (t) =>
       if (!response.ok) throw new Error(`No se pudieron guardar datos: ${response.status}`);
     }, data);
     await join.reload({ waitUntil: 'domcontentloaded' });
-    await join.waitForFunction(() => window.PongNetwork?.socket.connected);
+    await join.waitForFunction(() => window.__testNetworkApi?.socket.connected);
 
     await host.evaluate(() => {
       window.__socketEvents = [];
-      window.PongNetwork.socket.on('room-created', (payload) => {
+      window.__testNetworkApi.socket.on('room-created', (payload) => {
         window.__socketEvents.push({ name: 'room-created', payload });
       });
-      window.PongNetwork.socket.on('room-error', (payload) => {
+      window.__testNetworkApi.socket.on('room-error', (payload) => {
         window.__socketEvents.push({ name: 'room-error', payload });
       });
-      window.PongNetwork.socket.on('room-closed', (payload) => {
+      window.__testNetworkApi.socket.on('room-closed', (payload) => {
         window.__socketEvents.push({ name: 'room-closed', payload });
       });
-      window.PongNetwork.socket.emit('create-room', {
+      window.__testNetworkApi.socket.emit('create-room', {
         mode: '1v1', difficulty: 'easy', profileName: 'ROOKIE',
         visuals: { arenaTheme: 'neon', arenaBorderColor: '#00f3ff', ballStyle: 'simple' }
       });
@@ -106,29 +112,29 @@ test('real Socket.IO clients create, join, ready and close a room', async (t) =>
 
     await join.evaluate(() => {
       window.__socketEvents = [];
-      window.PongNetwork.socket.on('room-joined', (payload) => {
+      window.__testNetworkApi.socket.on('room-joined', (payload) => {
         window.__socketEvents.push({ name: 'room-joined', payload });
       });
-      window.PongNetwork.socket.on('game-start', (payload) => {
+      window.__testNetworkApi.socket.on('game-start', (payload) => {
         window.__socketEvents.push({ name: 'game-start', payload });
       });
-      window.PongNetwork.socket.on('room-closed', (payload) => {
+      window.__testNetworkApi.socket.on('room-closed', (payload) => {
         window.__socketEvents.push({ name: 'room-closed', payload });
       });
     });
     await join.evaluate((roomCode) => {
-      window.PongNetwork.socket.emit('join-room', { code: roomCode, profileName: 'PARTNER' });
+      window.__testNetworkApi.socket.emit('join-room', { code: roomCode, profileName: 'PARTNER' });
     }, code);
     await join.waitForFunction(() => window.__socketEvents.some((event) => event.name === 'room-joined'));
 
-    await host.evaluate(() => window.PongNetwork.socket.emit('player-ready', { ready: true }));
-    await join.evaluate(() => window.PongNetwork.socket.emit('player-ready', { ready: true }));
+    await host.evaluate(() => window.__testNetworkApi.socket.emit('player-ready', { ready: true }));
+    await join.evaluate(() => window.__testNetworkApi.socket.emit('player-ready', { ready: true }));
     await Promise.all([
-      host.waitForFunction(() => window.PongNetwork.socket.connected),
+      host.waitForFunction(() => window.__testNetworkApi.socket.connected),
       join.waitForFunction(() => window.__socketEvents.some((event) => event.name === 'game-start'))
     ]);
 
-    await join.evaluate(() => window.PongNetwork.socket.disconnect());
+    await join.evaluate(() => window.__testNetworkApi.socket.disconnect());
     await host.waitForFunction(() =>
       window.__socketEvents.some((event) => event.name === 'room-closed'));
   } finally {

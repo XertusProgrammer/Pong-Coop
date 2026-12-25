@@ -1,8 +1,103 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getProfileChoices } from '../../../frontend/js/state.js';
+import { createBallReset } from '../../../frontend/js/game/localMatch.js';
 import { clampPaddleY, getPaddleBounce } from '../../../shared/game/physics.js';
 import { normalizeRemoteSnapshot } from '../../../frontend/js/game/renderer.js';
+import { spawnParticles, triggerShake, updateEffects } from '../../../frontend/js/game/effects.js';
+import { createNetworkMatch } from '../../../frontend/js/game/networkMatch.js';
+import { BALL_BASE_SPEED, LOGICAL_HEIGHT, LOGICAL_WIDTH, SERVE_DELAY_SECONDS } from '../../../shared/game/constants.js';
+
+test('network match applies snapshots and begins match state', () => {
+  const networkState = { controlled: false, players: [], slot: 0, visuals: null };
+  const runtime = {
+    ball: {},
+    matchConfig: {},
+    activePaddles: [],
+    gameState: 'menu'
+  };
+  const dom = {
+    arenaContainer: { style: { setProperty() {} } },
+    menuOverlay: { classList: { add() {} } },
+    pauseOverlay: { classList: { add() {} } },
+    victoryOverlay: { classList: { add() {}, remove() {} } },
+    settingsOverlay: { classList: { add() {} } },
+    statsOverlay: { classList: { add() {} } },
+    customMatchOverlay: { classList: { add() {} } },
+    btnPause: { disabled: false },
+    modeBadge: { textContent: '' },
+    footerHint: { textContent: '' }
+  };
+  const networkMatch = createNetworkMatch({
+    networkState,
+    runtime,
+    dom,
+    effectsState: { particles: [], shakeTime: 0, shakeIntensity: 0 },
+    audio: { playWallSound() {}, playPaddleSound() {}, playScoreSound() {}, playVictoryFanfare() {} },
+    getNetworkProfileForSide() {},
+    getProfileSoundPreference() { return 'default'; }
+  });
+
+  networkMatch.beginMatch({ mode: '1v1', players: [{ name: 'P1' }], slot: 0 });
+  assert.equal(networkState.controlled, true);
+  assert.equal(runtime.gameState, 'playing');
+
+  networkMatch.applySnapshot({
+    paddles: [],
+    ball: { x: 100, y: 200, trail: [] },
+    mode: '1v1',
+    difficulty: 'easy',
+    leftScore: 1,
+    rightScore: 0,
+    rallyHits: 2,
+    maxRally: 3,
+    maxSpeedMult: 1.1,
+    serveDelayTimer: 0
+  });
+  assert.equal(runtime.ball.x, 100);
+  assert.equal(runtime.matchConfig.leftScore, 1);
+});
+
+test('effects create, trigger and update the visual effect state', () => {
+  const particles = [];
+  spawnParticles(particles, 100, 50, '#00f3ff', 2, () => 0.5);
+
+  assert.equal(particles.length, 2);
+  assert.equal(particles[0].x, 100);
+  assert.equal(particles[0].y, 50);
+  assert.equal(particles[0].color, '#00f3ff');
+  assert.ok(particles[0].vx < 0);
+  assert.ok(particles[0].vy < 0.000001);
+
+  const state = { shakeTime: 0.1, shakeIntensity: 3, particles };
+  triggerShake(state, 8, 0.22);
+  assert.equal(state.shakeIntensity, 8);
+  assert.equal(state.shakeTime, 0.22);
+
+  updateEffects(state, 0.1);
+  assert.equal(state.shakeTime, 0.12);
+  assert.ok(particles.every((particle) => particle.life < 0.445));
+});
+
+test('ball reset returns the expected serve state', () => {
+  const reset = createBallReset(true, true, 0.5);
+
+  assert.deepEqual(reset.ball, {
+    x: LOGICAL_WIDTH / 2,
+    y: LOGICAL_HEIGHT / 2,
+    speed: BALL_BASE_SPEED,
+    lurkBoosted: false,
+    trail: [],
+    vx: BALL_BASE_SPEED,
+    vy: 0
+  });
+  assert.deepEqual(reset.matchConfig, {
+    rallyHits: 0,
+    lastHitterControl: null,
+    coopPassPending: false,
+    serveDelayTimer: SERVE_DELAY_SECONDS
+  });
+});
 
 test('profile choices preserve equipped skins and expose unlock state as booleans', () => {
   const choices = getProfileChoices({

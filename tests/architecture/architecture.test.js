@@ -24,11 +24,13 @@ test('architecture keeps shared rules and side-effect boundaries in their owning
 
   assert.match(aiController, /from '\.\.\/\.\.\/\.\.\/shared\/game\/physics\.js'/);
   assert.doesNotMatch(aiController, /export function predictBallYAtX\s*\(/);
+  assert.doesNotMatch(aiController, /export\s*\{\s*predictBallYAtX\s*\}/);
   assert.match(gameEngine, /predictBallYAtX[\s\S]*from '\.\.\/shared\/game\/physics\.js'/);
   assert.doesNotMatch(gameEngine, /^\s{2}predictBallYAtX\s*\(/m);
 
   assert.match(main, /createLocalSimulation/);
   assert.match(main, /createGameDataPersistence/);
+  assert.match(main, /from '\.\.\/\.\.\/shared\/game\/matchStats\.js'/);
   assert.doesNotMatch(main, /function updateBallAndCollisions\s*\(/);
   assert.doesNotMatch(main, /localStorage\./);
 
@@ -38,6 +40,7 @@ test('architecture keeps shared rules and side-effect boundaries in their owning
   assert.match(server, /SqliteAccountStore/);
   assert.doesNotMatch(server, /JsonDataStore/);
   assert.match(profileRules, /shared\/game\/matchStats\.js/);
+  assert.doesNotMatch(profileRules, /export\s*\{\s*createEmptyStatsBucket\s*\}/);
 });
 
 test('architecture keeps cross-layer imports acyclic at the directory boundary', async () => {
@@ -73,4 +76,26 @@ test('architecture keeps cross-layer imports acyclic at the directory boundary',
     const source = await fs.readFile(file, 'utf8');
     assert.doesNotMatch(source, /from ['"][^'"]*(?:frontend|backend)\//, `${file} must remain side-effect free`);
   }
+});
+
+test('application network and game APIs are passed explicitly instead of stored globally', async () => {
+  const [main, network] = await Promise.all([
+    fs.readFile(sourcePath('../../frontend/js/main.js'), 'utf8'),
+    fs.readFile(sourcePath('../../frontend/js/network.js'), 'utf8')
+  ]);
+
+  for (const source of [main, network]) {
+    assert.doesNotMatch(source, /window\.Pong(?:GameApi|Network)\b/);
+    assert.doesNotMatch(source, /globalThis\.Pong(?:GameApi|Network)\b/);
+  }
+
+  assert.match(main, /initializeNetwork\(gameApi\)/);
+  assert.match(main, /networkApi\s*=\s*initializeNetwork\(gameApi\)/);
+  assert.match(network, /return\s+networkApi\s*;/);
+  assert.match(main, /createNetworkMatch\(/);
+
+  assert.match(main, /if\s*\(window\.__PONG_ENABLE_TEST_HOOKS__\)\s*\{[\s\S]*window\.__testGameApi\s*=/);
+  assert.match(network, /if\s*\(window\.__PONG_ENABLE_TEST_HOOKS__\)\s*\{[\s\S]*window\.__testNetworkApi\s*=/);
+  assert.equal(main.match(/window\.__testGameApi\s*=/g)?.length, 1);
+  assert.equal(network.match(/window\.__testNetworkApi\s*=/g)?.length, 1);
 });

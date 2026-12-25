@@ -2,6 +2,10 @@
 
 ## 2026-12-25
 
+- Fase 3D: se creó `frontend/js/game/networkMatch.js` para centralizar snapshots, inicio, eventos y finalización de partidas en red mediante una fábrica con estado de red agrupado. `frontend/js/main.js` ahora delega esas operaciones y el script de construcción valida el nuevo módulo. Se añadieron reglas permanentes en `.github/copilot-instructions.md` y cobertura unitaria de la integración red local. Verificación: `npm test` aprobado con 115 pruebas, `npm run test:architecture` aprobado con 3 pruebas y `git diff --check` sin errores.
+
+## 2026-12-25
+
 - Se amplió la batería de pruebas en cinco frentes: ciclo de vida y eventos obsoletos de salas, escritura y normalización de cuentas/persistencia, configuraciones límite del motor, revocación y concurrencia de sesiones HTTP, y recuperación de autenticación ante fallos de red en navegador. La comprobación de autenticación ahora trata errores de transporte como ausencia de sesión para mantener visible la pantalla de acceso. Verificación: `npm test` completo aprobado con 110 pruebas.
 
 ## 2026-12-25

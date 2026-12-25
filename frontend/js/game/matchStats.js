@@ -1,5 +1,79 @@
 import { recordMatchBucket } from '../../../shared/game/matchStats.js';
 
+export function resolveLocalMatchFinish({
+  leftWon,
+  matchConfig,
+  settings,
+  usedDebugInCurrentMatch,
+  debugMode,
+  p1VictorySound = 'default',
+  p2VictorySound = 'default'
+}) {
+  const matchUsedDebug = Boolean(usedDebugInCurrentMatch || debugMode);
+
+  let title;
+  let titleColor;
+  if (matchConfig.isSpectator) {
+    title = leftWon ? '¡GANA EQUIPO IZQUIERDO!' : '¡GANA EQUIPO DERECHO!';
+    titleColor = leftWon ? '#00f3ff' : '#ff007f';
+  } else if (matchConfig.isBossMatch && matchConfig.difficulty === 'roger') {
+    title = leftWon ? '👾 ¡HAS DERROTADO A ROGER!' : '💀 ROGER TE HA SUPERADO';
+    titleColor = leftWon ? '#e879f9' : '#a855f7';
+  } else if (matchConfig.isBossMatch) {
+    title = leftWon ? '👑 ¡HAS DERROTADO A LURK!' : '💀 LURK TE HA DESTRUIDO';
+    titleColor = leftWon ? '#fbbf24' : '#ff1e2d';
+  } else if (matchConfig.mode === '2p') {
+    title = leftWon ? `¡GANA ${settings.p1Name}!` : `¡GANA ${settings.p2Name}!`;
+    titleColor = leftWon ? settings.p1Color : settings.p2Color;
+  } else {
+    title = leftWon ? '¡VICTORIA!' : 'DERROTA';
+    titleColor = leftWon ? '#39ff14' : '#ff007f';
+  }
+
+  let winningControls = [];
+  if (matchConfig.mode === 'custom') {
+    const customMatch = matchConfig.customMatch || settings.customMatch;
+    const teamKey = leftWon ? 'leftTeam' : 'rightTeam';
+    winningControls = (customMatch[teamKey] || [])
+      .map((slot) => slot.type)
+      .filter((control) => control === 'p1' || control === 'p2');
+  } else if (matchConfig.mode === '2p_coop') {
+    winningControls = leftWon ? ['p1', 'p2'] : [];
+  } else if (matchConfig.mode === '2p') {
+    winningControls = leftWon ? ['p1'] : ['p2'];
+  } else {
+    winningControls = leftWon ? ['p1'] : [];
+  }
+
+  const control = winningControls.includes(matchConfig.lastHitterControl)
+    ? matchConfig.lastHitterControl
+    : winningControls[0];
+  const didWin = Boolean(control);
+  const soundId = control === 'p1'
+    ? p1VictorySound
+    : control === 'p2'
+      ? p2VictorySound
+      : 'default';
+
+  return {
+    matchUsedDebug,
+    shouldRecordStats: !matchUsedDebug && !matchConfig.isSpectator,
+    title,
+    titleColor,
+    leftScoreLabel: matchConfig.isBossMatch
+      ? String(matchConfig.leftScore)
+      : String(matchConfig.leftScore),
+    rightScoreLabel: matchConfig.isBossMatch
+      ? `${Math.max(0, 3 - matchConfig.rightScore)} ❤️`
+      : String(matchConfig.rightScore),
+    didWin,
+    soundId,
+    rightScoreColor: matchConfig.isBossMatch
+      ? (matchConfig.difficulty === 'roger' ? '#a855f7' : '#dc143c')
+      : '#ff007f'
+  };
+}
+
 export function applyMatchStats({
   statsDB,
   settings,

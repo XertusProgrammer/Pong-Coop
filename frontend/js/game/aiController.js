@@ -1,8 +1,6 @@
 import { AI_PADDLE_SPEED, AI_PROFILES, LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../../../shared/game/constants.js';
 import { predictBallYAtX } from '../../../shared/game/physics.js';
 
-export { predictBallYAtX };
-
 export function updateAIPaddles(activePaddles, ball, dt) {
   const aiPaddles = activePaddles.filter((paddle) => paddle.control === 'ai');
   if (aiPaddles.length === 0) return;

@@ -321,7 +321,7 @@ export function initializeNetwork(gameApi) {
   }, { passive: true });
   window.setInterval(sendInput, 1000 / 30);
 
-  window.PongNetwork = {
+  const networkApi = {
     socket,
     openLobby,
     markDebugUsed: () => {
@@ -335,4 +335,8 @@ export function initializeNetwork(gameApi) {
       resetLobby();
     }
   };
+  if (window.__PONG_ENABLE_TEST_HOOKS__) {
+    window.__testNetworkApi = { socket: networkApi.socket };
+  }
+  return networkApi;
 }

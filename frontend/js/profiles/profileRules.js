@@ -6,8 +6,6 @@ import {
 } from '../../../shared/game/constants.js';
 import { createEmptyStatsBucket } from '../../../shared/game/matchStats.js';
 
-export { createEmptyStatsBucket };
-
 export function isRestrictedBossColor(hex) {
   const lower = (hex || '').toLowerCase();
   return lower === LURK_BOSS_COLOR.toLowerCase() ||

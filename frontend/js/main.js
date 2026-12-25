@@ -1,14 +1,15 @@
 import { initializeNetwork } from './network.js';
 import { configureAudio, ensureAudioContext, playTone, playPaddleSound, playWallSound, playScoreSound, playVictoryFanfare, playButtonSound } from './audio.js';
-import { LOGICAL_WIDTH, LOGICAL_HEIGHT, BALL_BASE_SPEED, SERVE_DELAY_SECONDS, LURK_PADDLE_HEIGHT, LURK_PADDLE_WIDTH, LURK_SHOT_MULTIPLIER, LURK_BOSS_COLOR, ROGER_PADDLE_HEIGHT, ROGER_PADDLE_WIDTH, ROGER_BOSS_COLOR, ROGY_COMPANION_COLOR, ROGY_PADDLE_HEIGHT, ROGY_PADDLE_WIDTH, MAX_ROGERS_PER_TEAM, AI_FIXED_COLOR, HUMAN_PADDLE_SIZES, AI_PROFILES, ROGY_SPEED_PROFILES } from '../../shared/game/constants.js';
+import { LOGICAL_WIDTH, LOGICAL_HEIGHT, BALL_BASE_SPEED, LURK_PADDLE_HEIGHT, LURK_PADDLE_WIDTH, LURK_SHOT_MULTIPLIER, LURK_BOSS_COLOR, ROGER_PADDLE_HEIGHT, ROGER_PADDLE_WIDTH, ROGER_BOSS_COLOR, ROGY_COMPANION_COLOR, ROGY_PADDLE_HEIGHT, ROGY_PADDLE_WIDTH, MAX_ROGERS_PER_TEAM, AI_FIXED_COLOR, HUMAN_PADDLE_SIZES, AI_PROFILES, ROGY_SPEED_PROFILES } from '../../shared/game/constants.js';
 import { loadServerData, saveServerData } from './state.js';
 import { requireAuthentication, logout } from './authScreen.js';
 import { createGameDataPersistence } from './gameDataPersistence.js';
 import { FRIEND_CODE_PATTERN, generateFriendCode, normalizeFriendCode } from '../../shared/friendCodes.js';
-import { normalizeRemoteSnapshot } from './game/renderer.js';
-import { applyMatchStats } from './game/matchStats.js';
+import { applyMatchStats, resolveLocalMatchFinish } from './game/matchStats.js';
+import { createNetworkMatch } from './game/networkMatch.js';
 import {
   countHumanPlayersInMatch as countPlayersInMatch,
+  createBallReset,
   createPaddleBuilder,
   getSpeedFactorForMatch as getSpeedFactorForConfig
 } from './game/localMatch.js';
@@ -20,9 +21,10 @@ import { createStatsScreen } from './ui/statsScreen.js';
 import { createCustomMatchScreen } from './ui/customMatchScreen.js';
 import { updateAIPaddles, updateRogyPaddles } from './game/aiController.js';
 import { createLocalSimulation } from './game/localSimulation.js';
+import { spawnParticles as spawnEffectParticles, triggerShake as triggerEffectShake, updateEffects } from './game/effects.js';
+import { createEmptyStatsBucket } from '../../shared/game/matchStats.js';
 import {
   addPlayerGold as addGoldToProfile,
-  createEmptyStatsBucket,
   ensurePlayerProfile as ensureProfile,
   enforceProfileOwnership,
   hasPlayerDefeatedLurk as profileHasDefeatedLurk,
@@ -32,6 +34,7 @@ import {
 
 (function () {
       'use strict';
+      let networkApi = null;
 
       /* ------------------------------------------------------------------------
          1. REFERENCIAS AL DOM Y CONSTANTES GLOBALES DEL MOTOR
@@ -219,9 +222,11 @@ import {
       let usedDebugInCurrentMatch = false;
       let gameState = 'menu';
 
-      let shakeTime = 0;
-      let shakeIntensity = 0;
-      let particles = [];
+      const effectsState = {
+        shakeTime: 0,
+        shakeIntensity: 0,
+        particles: []
+      };
       let activePaddles = [];
       let toastTimeoutId = null;
 
@@ -263,10 +268,22 @@ import {
         rightTargetY: LOGICAL_HEIGHT / 2
       };
 
-      let networkControlled = false;
-      let networkPlayers = [];
-      let networkSlot = 0;
-      let networkVisuals = null;
+      const networkState = {
+        controlled: false,
+        players: [],
+        slot: 0,
+        visuals: null
+      };
+
+      const runtime = {
+        ball,
+        get matchConfig() { return matchConfig; },
+        set matchConfig(value) { matchConfig = value; },
+        get activePaddles() { return activePaddles; },
+        set activePaddles(value) { activePaddles = value; },
+        get gameState() { return gameState; },
+        set gameState(value) { gameState = value; }
+      };
 
       function applyLoadedSettings(parsed) {
         if (!parsed || typeof parsed !== 'object') return;
@@ -531,21 +548,9 @@ import {
       }
 
       function resetBall(directionToRight, withDelay = false) {
-        ball.x = LOGICAL_WIDTH / 2;
-        ball.y = LOGICAL_HEIGHT / 2;
-        ball.speed = BALL_BASE_SPEED;
-        ball.lurkBoosted = false;
-        ball.trail = [];
-        matchConfig.rallyHits = 0;
-        matchConfig.lastHitterControl = null;
-        matchConfig.coopPassPending = false;
-
-        const angle = (Math.random() * 0.7 - 0.35);
-        const dirX = directionToRight ? 1 : -1;
-        ball.vx = Math.cos(angle) * ball.speed * dirX;
-        ball.vy = Math.sin(angle) * ball.speed;
-
-        matchConfig.serveDelayTimer = withDelay ? SERVE_DELAY_SECONDS : 0;
+        const reset = createBallReset(directionToRight, withDelay);
+        Object.assign(ball, reset.ball);
+        Object.assign(matchConfig, reset.matchConfig);
       }
 
       const localSimulation = createLocalSimulation({
@@ -579,33 +584,10 @@ import {
         return getProfileSoundPreference(settings[`${control}Name`], preference);
       }
 
-      function getPlayerControlsOnTeam(team) {
-        if (matchConfig.mode === 'custom') {
-          const customMatch = matchConfig.customMatch || settings.customMatch;
-          return (customMatch[`${team}Team`] || [])
-            .map((slot) => slot.type)
-            .filter((type) => type === 'p1' || type === 'p2');
-        }
-        if (matchConfig.mode === '2p_coop') return team === 'left' ? ['p1', 'p2'] : [];
-        if (matchConfig.mode === '2p') return team === 'left' ? ['p1'] : ['p2'];
-        return team === 'left' ? ['p1'] : [];
-      }
-
-      function getWinningProfileSound(team) {
-        const controls = getPlayerControlsOnTeam(team);
-        const control = controls.includes(matchConfig.lastHitterControl)
-          ? matchConfig.lastHitterControl
-          : controls[0];
-        return {
-          didWin: Boolean(control),
-          soundId: control ? getProfileSoundForControl(control, 'victorySound') : 'default'
-        };
-      }
-
       function getNetworkProfileForSide(team) {
-        if (matchConfig.mode === '2p') return networkPlayers[team === 'left' ? 0 : 1];
+        if (matchConfig.mode === '2p') return networkState.players[team === 'left' ? 0 : 1];
         if (matchConfig.mode === '2p_coop') {
-          return team === 'left' ? networkPlayers[networkSlot] : null;
+          return team === 'left' ? networkState.players[networkState.slot] : null;
         }
         if (matchConfig.mode === 'custom') {
           const customMatch = matchConfig.customMatch;
@@ -613,8 +595,8 @@ import {
           const playerIndexes = slots
             .map((slot) => slot.type === 'p1' ? 0 : slot.type === 'p2' ? 1 : -1)
             .filter((index) => index >= 0);
-          const preferredIndex = playerIndexes.includes(networkSlot) ? networkSlot : playerIndexes[0];
-          return typeof preferredIndex === 'number' ? networkPlayers[preferredIndex] : null;
+          const preferredIndex = playerIndexes.includes(networkState.slot) ? networkState.slot : playerIndexes[0];
+          return typeof preferredIndex === 'number' ? networkState.players[preferredIndex] : null;
         }
         return null;
       }
@@ -642,9 +624,9 @@ import {
         };
 
         usedDebugInCurrentMatch = Boolean(debugMode);
-        shakeTime = 0;
-        shakeIntensity = 0;
-        particles = [];
+        effectsState.shakeTime = 0;
+        effectsState.shakeIntensity = 0;
+        effectsState.particles = [];
         pointerControl.leftActive = false;
         pointerControl.rightActive = false;
 
@@ -675,11 +657,11 @@ import {
 
       function returnToMenu() {
         gameState = 'menu';
-        networkVisuals = null;
+        networkState.visuals = null;
         arenaContainer.style.setProperty('--arena-border-color', settings.arenaBorderColor);
-        shakeTime = 0;
-        shakeIntensity = 0;
-        particles = [];
+        effectsState.shakeTime = 0;
+        effectsState.shakeIntensity = 0;
+        effectsState.particles = [];
         btnPause.disabled = true;
         labelPause.textContent = 'Pausa';
         pauseOverlay.classList.add('hidden');
@@ -705,25 +687,11 @@ import {
          11. FÍSICA, INTELIGENCIA ARTIFICIAL COORDINADA Y COLISIONES
          ------------------------------------------------------------------------ */
       function spawnParticles(x, y, color, count = 14) {
-        for (let i = 0; i < count; i++) {
-          const angle = Math.random() * Math.PI * 2;
-          const speed = 70 + Math.random() * 260;
-          particles.push({
-            x,
-            y,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed,
-            life: 0.32 + Math.random() * 0.25,
-            maxLife: 0.55,
-            size: 2 + Math.random() * 3.5,
-            color
-          });
-        }
+        spawnEffectParticles(effectsState.particles, x, y, color, count);
       }
 
       function triggerShake(intensity, duration) {
-        shakeIntensity = Math.max(shakeIntensity, intensity);
-        shakeTime = Math.max(shakeTime, duration);
+        triggerEffectShake(effectsState, intensity, duration);
       }
 
       function recordMatchStats(leftWon) {
@@ -743,47 +711,34 @@ import {
 
       function finishMatch(leftWon) {
         gameState = 'gameover';
-        shakeTime = 0;
-        shakeIntensity = 0;
+        effectsState.shakeTime = 0;
+        effectsState.shakeIntensity = 0;
         btnPause.disabled = true;
 
-        const matchUsedDebug = Boolean(usedDebugInCurrentMatch || debugMode);
+        const finish = resolveLocalMatchFinish({
+          leftWon,
+          matchConfig,
+          settings,
+          usedDebugInCurrentMatch,
+          debugMode,
+          p1VictorySound: getProfileSoundPreference(settings.p1Name, 'victorySound'),
+          p2VictorySound: getProfileSoundPreference(settings.p2Name, 'victorySound')
+        });
+        const matchUsedDebug = finish.matchUsedDebug;
         usedDebugInCurrentMatch = matchUsedDebug;
 
-        recordMatchStats(leftWon);
-        const winnerSound = getWinningProfileSound(leftWon ? 'left' : 'right');
-        playVictoryFanfare(winnerSound.didWin, winnerSound.soundId);
+        if (finish.shouldRecordStats) recordMatchStats(leftWon);
+        playVictoryFanfare(finish.didWin, finish.soundId);
 
-        if (matchConfig.isSpectator) {
-          winnerTitle.textContent = leftWon ? '¡GANA EQUIPO IZQUIERDO!' : '¡GANA EQUIPO DERECHO!';
-          winnerTitle.style.color = leftWon ? '#00f3ff' : '#ff007f';
-        } else if (matchConfig.isBossMatch && matchConfig.difficulty === 'roger') {
-          winnerTitle.textContent = leftWon ? '👾 ¡HAS DERROTADO A ROGER!' : '💀 ROGER TE HA SUPERADO';
-          winnerTitle.style.color = leftWon ? '#e879f9' : '#a855f7';
-        } else if (matchConfig.isBossMatch) {
-          winnerTitle.textContent = leftWon ? '👑 ¡HAS DERROTADO A LURK!' : '💀 LURK TE HA DESTRUIDO';
-          winnerTitle.style.color = leftWon ? '#fbbf24' : '#ff1e2d';
-        } else if (matchConfig.mode === '2p') {
-          winnerTitle.textContent = leftWon ? `¡GANA ${settings.p1Name}!` : `¡GANA ${settings.p2Name}!`;
-          winnerTitle.style.color = leftWon ? settings.p1Color : settings.p2Color;
-        } else {
-          winnerTitle.textContent = leftWon ? '¡VICTORIA!' : 'DERROTA';
-          winnerTitle.style.color = leftWon ? '#39ff14' : '#ff007f';
-        }
+        winnerTitle.textContent = finish.title;
+        winnerTitle.style.color = finish.titleColor;
 
         debugVictoryBanner.classList.toggle('hidden', !matchUsedDebug);
 
-        if (matchConfig.isBossMatch) {
-          finalScoreP1.textContent = matchConfig.leftScore;
-          finalScoreP2.textContent = Math.max(0, 3 - matchConfig.rightScore) + ' ❤️';
-        } else {
-          finalScoreP1.textContent = matchConfig.leftScore;
-          finalScoreP2.textContent = matchConfig.rightScore;
-        }
+        finalScoreP1.textContent = finish.leftScoreLabel;
+        finalScoreP2.textContent = finish.rightScoreLabel;
         finalScoreP1.style.color = settings.p1Color;
-        finalScoreP2.style.color = matchConfig.isBossMatch
-          ? (matchConfig.difficulty === 'roger' ? '#a855f7' : '#dc143c')
-          : '#ff007f';
+        finalScoreP2.style.color = finish.rightScoreColor;
 
         statMaxRally.textContent = matchConfig.maxRally;
         statMaxSpeed.textContent = `${matchConfig.maxSpeedMult.toFixed(2)}x`;
@@ -825,18 +780,9 @@ import {
         }
 
         if (gameState === 'playing') {
-          if (shakeTime > 0) {
-            shakeTime = Math.max(0, shakeTime - dt);
-          }
-          for (let i = particles.length - 1; i >= 0; i--) {
-            const pt = particles[i];
-            pt.x += pt.vx * dt;
-            pt.y += pt.vy * dt;
-            pt.life -= dt;
-            if (pt.life <= 0) particles.splice(i, 1);
-          }
+          updateEffects(effectsState, dt);
 
-          if (!networkControlled) {
+          if (!networkState.controlled) {
             localSimulation.updateHumanPaddles(dt);
             updateRogyPaddles(activePaddles, dt);
             updateAIPaddles(activePaddles, ball, dt);
@@ -900,9 +846,9 @@ import {
           pointerControl,
           getGameState: () => gameState,
           getDebugMode: () => debugMode,
-          canToggleDebug: () => !networkControlled || networkSlot === 0,
-          getNetworkControlled: () => networkControlled,
-          getNetworkSlot: () => networkSlot,
+          canToggleDebug: () => !networkState.controlled || networkState.slot === 0,
+          getNetworkControlled: () => networkState.controlled,
+          getNetworkSlot: () => networkState.slot,
           getActivePaddles: () => activePaddles,
           getMatchConfig: () => matchConfig,
           getBall: () => ball,
@@ -917,11 +863,11 @@ import {
             debugMode = !debugMode;
             if (debugMode && (gameState === 'playing' || gameState === 'paused')) {
               usedDebugInCurrentMatch = true;
-              if (networkControlled && networkSlot === 0) window.PongNetwork?.markDebugUsed();
+              if (networkState.controlled && networkState.slot === 0) networkApi?.markDebugUsed();
             }
             debugPanel.classList.toggle('hidden', !debugMode);
           },
-          onDebugAction: (action) => window.PongNetwork?.sendDebugAction(action),
+          onDebugAction: (action) => networkApi?.sendDebugAction(action),
           onPause: togglePause
         });
       }
@@ -929,138 +875,21 @@ import {
       /* ------------------------------------------------------------------------
          14. INICIALIZACIÓN
          ------------------------------------------------------------------------ */
-      function applyNetworkSnapshot(snapshot) {
-        if (!networkControlled) return;
-        const remoteState = normalizeRemoteSnapshot(snapshot);
-        activePaddles = remoteState.paddles;
-        Object.assign(ball, remoteState.ball);
-        Object.assign(matchConfig, {
-          mode: snapshot.mode === 'coop' ? '2p_coop' : snapshot.mode === 'custom' ? 'custom' : '2p',
-          difficulty: snapshot.difficulty,
-          leftScore: snapshot.leftScore,
-          rightScore: snapshot.rightScore,
-          rallyHits: snapshot.rallyHits,
-          maxRally: snapshot.maxRally,
-          maxSpeedMult: snapshot.maxSpeedMult,
-          serveDelayTimer: snapshot.serveDelayTimer,
-          winScoreLeft: 5,
-          winScoreRight: 5,
-          isBossMatch: false,
-          isSpectator: Boolean(matchConfig.customMatch?.spectator)
-        });
-      }
+      const networkMatch = createNetworkMatch({
+        networkState,
+        runtime,
+        dom: {
+          arenaContainer, menuOverlay, pauseOverlay, victoryOverlay, settingsOverlay,
+          statsOverlay, customMatchOverlay, btnPause, modeBadge, footerHint,
+          winnerTitle, debugVictoryBanner, finalScoreP1, finalScoreP2, statMaxRally, statMaxSpeed
+        },
+        effectsState,
+        audio: { playWallSound, playPaddleSound, playScoreSound, playVictoryFanfare },
+        getNetworkProfileForSide,
+        getProfileSoundPreference
+      });
 
-      function beginNetworkMatch(match) {
-        networkControlled = true;
-        networkPlayers = match.players || [];
-        networkSlot = match.slot || 0;
-        const leaderVisuals = match.visuals || {};
-        networkVisuals = {
-          arenaTheme: 'neon',
-          arenaBorderColor: /^#[\da-f]{6}$/i.test(leaderVisuals.arenaBorderColor || '')
-            ? leaderVisuals.arenaBorderColor : '#00f3ff',
-          ballStyle: 'simple',
-          ballColor: '#ffffff',
-          trailColor: '#00f3ff'
-        };
-        arenaContainer.style.setProperty('--arena-border-color', networkVisuals.arenaBorderColor);
-        matchConfig = {
-          mode: match.mode === 'coop' ? '2p_coop' : match.mode === 'custom' ? 'custom' : '2p',
-          difficulty: match.difficulty || 'easy',
-          customMatch: match.customMatch || null,
-          winScoreLeft: 5,
-          winScoreRight: 5,
-          isBossMatch: false,
-          isSpectator: Boolean(match.customMatch?.spectator),
-          leftScore: 0,
-          rightScore: 0,
-          rallyHits: 0,
-          maxRally: 0,
-          maxSpeedMult: 1,
-          serveDelayTimer: 0,
-          lastPointMessage: '',
-          lastPointColor: '#00f3ff',
-          startTimeMs: performance.now()
-        };
-        particles = [];
-        menuOverlay.classList.add('hidden');
-        pauseOverlay.classList.add('hidden');
-        victoryOverlay.classList.add('hidden');
-        settingsOverlay.classList.add('hidden');
-        statsOverlay.classList.add('hidden');
-        customMatchOverlay.classList.add('hidden');
-        btnPause.disabled = true;
-        gameState = 'playing';
-        modeBadge.textContent = match.mode === 'coop'
-          ? '2 vs IA Coop'
-          : match.mode === 'custom'
-            ? 'PERSONALIZADO MULTIJUGADOR'
-            : '1 vs 1';
-        footerHint.textContent = 'Partida multijugador en red local. Usa W/S, las flechas, el raton o la pantalla tactil.';
-      }
-
-      function handleNetworkEvents(events = []) {
-        events.forEach((event) => {
-          if (event.type === 'wall') playWallSound();
-          if (event.type === 'paddle') playPaddleSound(false, event.rallyHits || 0);
-          if (event.type === 'score-left' || event.type === 'score-right') {
-            const scoringSide = event.type === 'score-left' ? 'left' : 'right';
-            const scoringProfile = getNetworkProfileForSide(scoringSide);
-            playScoreSound(event.type === 'score-left', getProfileSoundPreference(scoringProfile?.name, 'goalSound'));
-            triggerShake(8, 0.22);
-          }
-          if (Number.isFinite(event.x) && Number.isFinite(event.y)) {
-            spawnParticles(event.x, event.y, event.color || '#00f3ff', event.count || 8);
-          }
-        });
-      }
-
-      function finishNetworkMatch(result) {
-        gameState = 'gameover';
-        matchConfig.leftScore = result.leftScore;
-        matchConfig.rightScore = result.rightScore;
-        matchConfig.maxRally = result.maxRally;
-        matchConfig.maxSpeedMult = result.maxSpeedMult;
-        const leftWon = result.winner === 'left';
-        const customMatch = matchConfig.customMatch;
-        const customSlot = networkSlot === 0 ? 'p1' : 'p2';
-        const customSide = customMatch?.leftTeam.some((slot) => slot.type === customSlot)
-          ? 'left'
-          : customMatch?.rightTeam.some((slot) => slot.type === customSlot) ? 'right' : null;
-        const localWon = matchConfig.mode === '2p_coop'
-          ? leftWon
-          : matchConfig.mode === 'custom'
-            ? customSide === 'left' ? leftWon : customSide === 'right' ? !leftWon : false
-            : networkSlot === 0 ? leftWon : !leftWon;
-        const player = networkPlayers[networkSlot];
-        if (matchConfig.mode === '2p') {
-          const winner = networkPlayers[leftWon ? 0 : 1];
-          winnerTitle.textContent = `GANA ${winner ? winner.name : 'EL JUGADOR'}`;
-          winnerTitle.style.color = winner ? winner.color : '#00f3ff';
-        } else if (matchConfig.mode === 'custom') {
-          winnerTitle.textContent = customMatch?.spectator
-            ? `GANA EQUIPO ${leftWon ? 'IZQUIERDO' : 'DERECHO'}`
-            : localWon ? '¡VICTORIA!' : 'DERROTA';
-          winnerTitle.style.color = localWon ? '#39ff14' : '#ff007f';
-        } else {
-          winnerTitle.textContent = localWon ? 'VICTORIA COOPERATIVA' : 'DERROTA';
-          winnerTitle.style.color = localWon ? '#39ff14' : '#ff007f';
-        }
-        debugVictoryBanner.classList.toggle('hidden', !result.debug);
-        finalScoreP1.textContent = result.leftScore;
-        finalScoreP2.textContent = result.rightScore;
-        finalScoreP1.style.color = networkPlayers[0]?.color || '#00f3ff';
-        finalScoreP2.style.color = matchConfig.mode === '2p' ? (networkPlayers[1]?.color || '#ff007f') : '#ff007f';
-        statMaxRally.textContent = result.maxRally;
-        statMaxSpeed.textContent = `${Number(result.maxSpeedMult).toFixed(2)}x`;
-        btnPause.disabled = true;
-        const victorySound = localWon ? getProfileSoundPreference(player?.name, 'victorySound') : 'default';
-        playVictoryFanfare(localWon, victorySound);
-        victoryOverlay.classList.remove('hidden');
-        if (player) footerHint.textContent = `Partida finalizada: ${player.name}`;
-      }
-
-      window.PongGameApi = {
+      const gameApi = {
         getProfiles: () => ({ settings, statsDB }),
         openCustomMatch: openCustomMatchModal,
         getMatchVisuals: () => ({
@@ -1077,24 +906,30 @@ import {
           persistence.saveNetworkStatsDB();
           updateMenuUI();
         },
-        beginNetworkMatch,
-        renderNetworkSnapshot: applyNetworkSnapshot,
-        handleNetworkEvents,
-        finishNetworkMatch,
+        beginNetworkMatch: networkMatch.beginMatch,
+        renderNetworkSnapshot: networkMatch.applySnapshot,
+        handleNetworkEvents: networkMatch.handleEvents,
+        finishNetworkMatch: networkMatch.finishMatch,
         showToast,
         returnToMenu: () => {
-          networkControlled = false;
-          networkVisuals = null;
+          networkState.controlled = false;
+          networkState.visuals = null;
           arenaContainer.style.setProperty('--arena-border-color', settings.arenaBorderColor);
           returnToMenu();
         },
         setNetworkInactive: () => {
-          networkControlled = false;
-          networkVisuals = null;
+          networkState.controlled = false;
+          networkState.visuals = null;
           arenaContainer.style.setProperty('--arena-border-color', settings.arenaBorderColor);
         },
-        isNetworkControlled: () => networkControlled
+        isNetworkControlled: () => networkState.controlled
       };
+      if (window.__PONG_ENABLE_TEST_HOOKS__) {
+        window.__testGameApi = {
+          getProfiles: gameApi.getProfiles,
+          isNetworkControlled: gameApi.isNetworkControlled
+        };
+      }
 
       async function init() {
         const authenticatedUser = await requireAuthentication();
@@ -1191,8 +1026,10 @@ import {
           arenaOptions,
           debugElements: { dbgSpeed, dbgHits, dbgPhase, dbgPaddleSize, dbgAILapse },
           getState: () => ({
-            settings, networkVisuals, matchConfig, ball, activePaddles, shakeTime, gameState, shakeIntensity, particles, debugMode,
-            networkControlled
+            settings, networkVisuals: networkState.visuals, matchConfig, ball, activePaddles,
+            shakeTime: effectsState.shakeTime, gameState, shakeIntensity: effectsState.shakeIntensity,
+            particles: effectsState.particles, debugMode,
+            networkControlled: networkState.controlled
           })
         });
         buildPaddlesForMatch = createPaddleBuilder({
@@ -1215,5 +1052,7 @@ import {
         requestAnimationFrame(gameLoop);
       }
 
-      init().then(() => initializeNetwork(window.PongGameApi));
+      init().then(() => {
+        networkApi = initializeNetwork(gameApi);
+      });
     })();
