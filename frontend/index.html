@@ -606,10 +606,69 @@
       <label for="authUsername">Nombre de usuario</label>
       <input id="authUsername" name="username" autocomplete="username" maxlength="24" required />
       <label for="authPassword">Contraseña</label>
-      <input id="authPassword" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required />
+      <input id="authPassword" name="password" type="password" autocomplete="current-password" minlength="3" maxlength="128" required />
       <p id="authError" class="auth-error" aria-live="polite"></p>
       <button id="authSubmit" type="submit" class="primary-cta">ENTRAR</button>
     </form>
+  </div>
+
+  <div id="teapotOverlay" class="teapot-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="teapotTitle">
+    <h1 class="teapot-error-title">ERROR 418. SOY UNA TETERA</h1>
+    <div class="teapot-page">
+      <div class="teapot-copy">
+        <h1 id="teapotTitle" class="teapot-heading"><strong>418.</strong> Soy una tetera.</h1>
+        <p>El cuerpo solicitado está demasiado ocupado jugando Pong para servir café.</p>
+        <p>Toca una taza y la tetera servirá su contenido.</p>
+      </div>
+      <div class="teapot-stage">
+        <button id="teapotFigure" class="teapot-figure" type="button" tabindex="-1" aria-label="Tetera">
+          <svg viewBox="0 0 520 390" aria-hidden="true">
+            <g class="tea-pot" fill="#eefbff" stroke="#00f3ff" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M330 250c58 0 98-30 98-72 0-39-31-69-74-69" fill="none" stroke="#39ff14" stroke-width="18"/>
+              <path d="M330 250c58 0 98-30 98-72 0-39-31-69-74-69" fill="none" stroke="#eefbff" stroke-width="8"/>
+              <path d="M176 183c45-37 139-37 183 0 34 29 36 87 5 121-34 38-168 38-202 1-31-34-26-91 14-122z" stroke-width="5"/>
+              <path d="M176 183l-62-20-35 30 76 60z" fill="#eefbff" stroke="#00f3ff" stroke-width="5"/>
+              <path d="M114 163l-35 30" stroke="#39ff14" stroke-width="4"/>
+              <path d="M83 150l-12 38" stroke="#eefbff" stroke-width="5"/>
+              <path d="M190 175c25-20 136-20 159 0" stroke-width="4"/>
+              <path d="M204 154h133l-15-27H220z" fill="#dffaff" stroke-width="5"/>
+              <path d="M220 127l-10-15h117l-11 15" stroke-width="5"/>
+              <path d="M251 112c0-29 52-29 52 0" fill="none" stroke="#39ff14" stroke-width="5"/>
+              <circle cx="239" cy="248" r="27" fill="#dffaff" stroke-width="4"/>
+              <circle cx="331" cy="248" r="27" fill="#dffaff" stroke-width="4"/>
+              <g class="teapot-eyes" fill="#00f3ff" stroke="none">
+                <circle class="teapot-pupil" cx="239" cy="248" r="12"/>
+                <circle class="teapot-pupil" cx="331" cy="248" r="12"/>
+              </g>
+              <path d="M276 278c18 20 31 20 49 0" fill="none" stroke-width="3"/>
+            </g>
+            <path class="tea-stream tea-stream-left" d="M81 174c-2 61 5 105 7 139" fill="none" stroke="#f472b6" stroke-width="7" stroke-linecap="round"/>
+            <path class="tea-stream tea-stream-right" d="M81 174c-2 61-13 105-11 139" fill="none" stroke="#f472b6" stroke-width="7" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button id="pinkCup" class="serving-cup pink-cup" type="button" aria-label="Servir en la taza rosa">
+          <svg viewBox="0 0 150 120" aria-hidden="true">
+            <ellipse cx="75" cy="106" rx="65" ry="10" fill="#ff007f" opacity=".22"/>
+            <path d="M28 42h94v27c0 28-21 43-47 43S28 97 28 69z" fill="#f472b6" stroke="#ff9bd0" stroke-width="5"/>
+            <ellipse cx="75" cy="42" rx="47" ry="15" fill="#ffb4d8" stroke="#ff9bd0" stroke-width="5"/>
+            <path d="M122 54c30 0 31 38 3 42" fill="none" stroke="#ff9bd0" stroke-width="9"/>
+            <circle cx="58" cy="76" r="4" fill="#fff"/>
+            <circle cx="83" cy="89" r="4" fill="#fff"/>
+          </svg>
+        </button>
+        <button id="neonCup" class="serving-cup neon-cup" type="button" aria-label="Servir en la taza neón">
+          <svg viewBox="0 0 150 120" aria-hidden="true">
+            <ellipse cx="75" cy="106" rx="65" ry="10" fill="#00f3ff" opacity=".18"/>
+            <path d="M28 42h94v27c0 28-21 43-47 43S28 97 28 69z" fill="#102844" stroke="#00f3ff" stroke-width="5"/>
+            <ellipse cx="75" cy="42" rx="47" ry="15" fill="#173b61" stroke="#00f3ff" stroke-width="5"/>
+            <path d="M122 54c30 0 31 38 3 42" fill="none" stroke="#39ff14" stroke-width="9"/>
+            <circle cx="58" cy="76" r="4" fill="#39ff14"/>
+            <circle cx="83" cy="89" r="4" fill="#39ff14"/>
+          </svg>
+        </button>
+      </div>
+      <button id="teapotBack" type="button" class="teapot-back" aria-label="Volver al inicio de sesión">← Volver al inicio de sesión</button>
+    </div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>

@@ -183,6 +183,13 @@ test('accounts isolate player data and logout invalidates the session', async ()
 test('HTTP auth and payload boundaries reject duplicates and oversized bodies', async () => {
   const server = await startIsolatedServer();
   try {
+    const teapot = await fetch(`${server.baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'teapot', password: '418' })
+    });
+    assert.equal(teapot.status, 418);
+
     await register(server.baseUrl, 'integration_boundary');
     const duplicate = await fetch(`${server.baseUrl}/api/auth/register`, {
       method: 'POST',

@@ -21,6 +21,46 @@ test('focused browser flows', async (t) => {
   const browser = await chromium.launch({ headless: true });
   const server = await startIsolatedServer();
   try {
+    await t.test('teapot easter egg serves cups and keeps the selected side', async () => {
+      const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+      const page = await context.newPage();
+      try {
+        await page.goto(server.baseUrl, { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('#authOverlay:not(.hidden)');
+        await page.click('#authRegisterTab');
+        await page.fill('#authUsername', 'teapot');
+        await page.fill('#authPassword', '418');
+        await page.click('#authSubmit');
+
+        await page.locator('#teapotOverlay').waitFor({ state: 'visible' });
+        assert.match(await page.locator('.teapot-copy').textContent(), /jugando Pong/i);
+
+        await page.locator('#pinkCup').click();
+        await page.waitForFunction(() =>
+          document.querySelector('.teapot-stage').classList.contains('pouring'));
+        await page.waitForFunction(() =>
+          !document.querySelector('.teapot-stage').classList.contains('pouring'),
+        null,
+        { timeout: 3000 });
+        assert.equal(await page.locator('.teapot-stage').evaluate((element) =>
+          element.classList.contains('face-right')), false);
+
+        await page.locator('#neonCup').click();
+        await page.waitForFunction(() =>
+          document.querySelector('.teapot-stage').classList.contains('pouring'));
+        assert.equal(await page.locator('.teapot-stage').evaluate((element) =>
+          element.classList.contains('face-right')), true);
+        await page.waitForFunction(() =>
+          !document.querySelector('.teapot-stage').classList.contains('pouring'),
+        null,
+        { timeout: 3000 });
+        assert.equal(await page.locator('.teapot-stage').evaluate((element) =>
+          element.classList.contains('face-right')), true);
+      } finally {
+        await context.close();
+      }
+    });
+
     await t.test('menu pause and resume', async () => {
       const { context, page } = await openAuthenticatedPage(server, browser, 'focused_menu');
       try {

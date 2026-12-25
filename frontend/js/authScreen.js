@@ -5,6 +5,10 @@ export async function getCurrentUser() {
   return data.user || null;
 }
 
+export function isTeapotCredentials(username, password) {
+  return String(username).trim().toLowerCase() === 'teapot' && String(password) === '418';
+}
+
 export async function requireAuthentication() {
   const overlay = document.getElementById('authOverlay');
   const form = document.getElementById('authForm');
@@ -15,6 +19,12 @@ export async function requireAuthentication() {
   const password = document.getElementById('authPassword');
   const error = document.getElementById('authError');
   const username = document.getElementById('authUsername');
+  const teapotOverlay = document.getElementById('teapotOverlay');
+  const teapotFigure = document.getElementById('teapotFigure');
+  const pinkCup = document.getElementById('pinkCup');
+  const neonCup = document.getElementById('neonCup');
+  const teapotStage = teapotOverlay.querySelector('.teapot-stage');
+  const teapotBack = document.getElementById('teapotBack');
   let mode = 'login';
 
   const current = await getCurrentUser();
@@ -36,11 +46,50 @@ export async function requireAuthentication() {
   }
   loginTab.addEventListener('click', () => setMode('login'));
   registerTab.addEventListener('click', () => setMode('register'));
+  let teapotPourTimer;
+  let teapotTurnTimer;
+  const serveToCup = (faceRight) => {
+    window.clearTimeout(teapotPourTimer);
+    window.clearTimeout(teapotTurnTimer);
+    teapotStage.classList.remove('pouring');
+    teapotStage.classList.remove('face-left-target', 'face-right-target');
+    const needsTurn = teapotStage.classList.contains('face-right') !== faceRight;
+    teapotStage.classList.toggle('face-right', faceRight);
+    teapotStage.classList.add(faceRight ? 'face-right-target' : 'face-left-target');
+
+    const startPouring = () => {
+      void teapotStage.offsetWidth;
+      teapotStage.classList.add('pouring');
+      teapotPourTimer = window.setTimeout(() => {
+        teapotStage.classList.remove('pouring');
+        teapotStage.classList.remove('face-left-target', 'face-right-target');
+      }, 1400);
+    };
+
+    if (needsTurn) {
+      teapotTurnTimer = window.setTimeout(startPouring, 650);
+    } else {
+      startPouring();
+    }
+  };
+  pinkCup.addEventListener('click', () => serveToCup(false));
+  neonCup.addEventListener('click', () => serveToCup(true));
+  teapotFigure.addEventListener('click', (event) => event.preventDefault());
+  teapotBack.addEventListener('click', () => teapotOverlay.classList.add('hidden'));
 
   return new Promise((resolve) => {
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       error.textContent = '';
+      if (mode === 'register' && isTeapotCredentials(username.value, password.value)) {
+        await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: username.value, password: password.value })
+        });
+        teapotOverlay.classList.remove('hidden');
+        return;
+      }
       submit.disabled = true;
       const response = await fetch(mode === 'register' ? '/api/auth/register' : '/api/auth/login', {
         method: 'POST',

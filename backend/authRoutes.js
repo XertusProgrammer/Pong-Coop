@@ -18,6 +18,12 @@ function sessionCookie(token, expiresAt) {
 
 export function registerAuthRoutes(app, accountStore) {
   app.post('/api/auth/register', (request, response) => {
+    const username = String(request.body?.username || '').trim().toLowerCase();
+    const password = String(request.body?.password || '');
+    if (username === 'teapot' && password === '418') {
+      response.status(418).json({ ok: false, error: "I'm a teapot." });
+      return;
+    }
     try {
       const user = accountStore.register(request.body?.username, request.body?.password);
       const session = accountStore.createSession(user.id);

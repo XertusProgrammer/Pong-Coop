@@ -2,6 +2,10 @@
 
 ## 2026-12-25
 
+- Se añadió un easter egg y se perfeccionó su presentación y cobertura automatizada básica.
+
+## 2026-12-25
+
 - Se amplió la cobertura de integración y resiliencia: se añadieron pruebas con clientes Socket.IO reales, autorización de salas sin sesión, límites HTTP de autenticación y payloads, finalización concurrente idempotente y reintento tras fallos de persistencia. Los clientes reales usan contextos/cuentas independientes, se verifican perfiles de otras cuentas y salas llenas, y se cubre reconexión básica del transporte. Se añadieron flujos E2E enfocados y la matriz de navegadores ejecuta selección de modo y entrada al lobby además de inicio, pausa y retorno al menú. La suite completa se ejecuta en serie para evitar saturación de servidores y navegadores entre archivos. Verificación: `npm test` completo aprobado con 101 pruebas y `npm run build` correcto.
 
 ## 2026-12-25
