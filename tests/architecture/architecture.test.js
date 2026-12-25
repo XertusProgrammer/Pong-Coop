@@ -39,3 +39,38 @@ test('architecture keeps shared rules and side-effect boundaries in their owning
   assert.doesNotMatch(server, /class JsonDataStore/);
   assert.match(profileRules, /shared\/game\/matchStats\.js/);
 });
+
+test('architecture keeps cross-layer imports acyclic at the directory boundary', async () => {
+  const [backendFiles, frontendFiles, sharedFiles] = await Promise.all([
+    fs.readdir(sourcePath('../../backend')),
+    fs.readdir(sourcePath('../../frontend/js')),
+    fs.readdir(sourcePath('../../shared'))
+  ]);
+  assert.ok(backendFiles.length > 0);
+  assert.ok(frontendFiles.length > 0);
+  assert.ok(sharedFiles.length > 0);
+
+  async function readTree(directory) {
+    const entries = await fs.readdir(directory, { withFileTypes: true });
+    const files = [];
+    for (const entry of entries) {
+      const fullPath = `${directory}/${entry.name}`;
+      if (entry.isDirectory()) files.push(...await readTree(fullPath));
+      else if (entry.name.endsWith('.js')) files.push(fullPath);
+    }
+    return files;
+  }
+
+  const [frontendSources, sharedSources] = await Promise.all([
+    readTree(sourcePath('../../frontend')),
+    readTree(sourcePath('../../shared'))
+  ]);
+  for (const file of frontendSources) {
+    const source = await fs.readFile(file, 'utf8');
+    assert.doesNotMatch(source, /from ['"][^'"]*backend\//, `${file} must not import backend modules`);
+  }
+  for (const file of sharedSources) {
+    const source = await fs.readFile(file, 'utf8');
+    assert.doesNotMatch(source, /from ['"][^'"]*(?:frontend|backend)\//, `${file} must remain side-effect free`);
+  }
+});

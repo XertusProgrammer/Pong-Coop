@@ -10,6 +10,14 @@ Pong con modos para jugar en solitario, en local y con otras personas a través 
 
 Para jugar en multijugador, conecta ambos dispositivos a la misma red local y usa el código de sala.
 
+Para ejecutar todas las pruebas, incluidas las E2E en Chromium, Firefox y WebKit, instala los runtimes de Playwright en el equipo:
+
+```console
+npx playwright install chromium firefox webkit
+```
+
+Los requisitos detallados y las opciones para dependencias del sistema están en [Debug y pruebas](docs/debug-y-pruebas.md).
+
 ## Guías
 
 - [Guía para jugadores](docs/guia-jugador.md): modos, controles y progresión.

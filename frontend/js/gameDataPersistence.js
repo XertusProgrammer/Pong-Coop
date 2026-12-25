@@ -73,8 +73,10 @@ export function createGameDataPersistence({
     if (!result.available) return;
     const data = result.data;
     if (data && typeof data === 'object') {
-      if (data.settings) applyLoadedSettings(data.settings);
-      if (data.statsDB && typeof data.statsDB === 'object') {
+      if (data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings)) {
+        applyLoadedSettings(data.settings);
+      }
+      if (data.statsDB && typeof data.statsDB === 'object' && !Array.isArray(data.statsDB)) {
         setStatsDB(data.statsDB);
         if (ensureUniqueFriendCodes(getStatsDB())) saveStatsDB();
       }

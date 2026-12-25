@@ -23,15 +23,19 @@ test('socket handlers reject malformed room payloads instead of throwing', async
   manager.attach(socket);
 
   socket.handlers.get('create-room')(null);
+  socket.handlers.get('create-room')([]);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(socket.emitted.at(-1).name, 'room-error');
 
   socket.handlers.get('join-room')(null);
+  socket.handlers.get('join-room')({ code: 'A'.repeat(10000), profileName: {} });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(socket.emitted.at(-1).name, 'room-error');
 
   assert.doesNotThrow(() => socket.handlers.get('player-ready')(null));
+  assert.doesNotThrow(() => socket.handlers.get('player-ready')({ ready: 'true' }));
   assert.doesNotThrow(() => socket.handlers.get('player-input')(null));
+  assert.doesNotThrow(() => socket.handlers.get('player-input')({ up: 'true', down: {}, y: Infinity }));
   assert.doesNotThrow(() => socket.handlers.get('debug-action')(null));
 });
 

@@ -30,4 +30,23 @@ Desde la carpeta del proyecto:
 - `npm run test:architecture`: ejecuta las comprobaciones de estructura de `tests/architecture/`.
 - `npm run build`: comprueba la sintaxis de los módulos del proyecto.
 
-La carpeta `tests/support/` contiene utilidades usadas por las pruebas, como el servidor aislado. Las pruebas unitarias aisladas no levantan servidor ni navegador y pueden usar dependencias simuladas; las pruebas de integración pueden levantar componentes o servidores reales; las pruebas E2E usan Playwright/Chromium y pueden requerir el navegador configurado en el entorno. Estas pruebas son independientes del debug manual descrito arriba.
+### Navegadores de Playwright
+
+Las pruebas E2E necesitan los runtimes de Playwright. Después de instalar las dependencias del proyecto con `npm install`, instala los navegadores de la matriz en cada equipo donde se vayan a ejecutar las pruebas:
+
+```console
+npx playwright install chromium firefox webkit
+```
+
+La descarga se almacena en la caché de Playwright del usuario y no se guarda en el repositorio. Por eso puede ser necesaria una nueva instalación al cambiar de equipo, usuario o entorno limpio.
+
+Si Linux requiere bibliotecas adicionales del sistema, o si el instalador indica dependencias faltantes, ejecuta la ayuda o la instalación de dependencias recomendada por Playwright para esa distribución:
+
+```console
+npx playwright install --help
+npx playwright install-deps
+```
+
+Tras instalar los runtimes, `npm run test:e2e` y `npm test` deben ejecutar Chromium, Firefox y WebKit. Sin sus ejecutables, las pruebas correspondientes pueden omitirse; no sustituyen una ejecución válida de esa matriz. En Windows, macOS y Linux se puede necesitar reiniciar la terminal después de instalar dependencias del sistema.
+
+La carpeta `tests/support/` contiene utilidades usadas por las pruebas, como el servidor aislado. Las pruebas unitarias aisladas no levantan servidor ni navegador y pueden usar dependencias simuladas; las pruebas de integración pueden levantar componentes o servidores reales; las pruebas E2E usan Playwright con Chromium, Firefox y WebKit. Estas pruebas son independientes del debug manual descrito arriba.

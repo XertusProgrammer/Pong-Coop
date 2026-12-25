@@ -117,3 +117,20 @@ test('HTTP server reports persistence failures without returning a successful sa
     await server.stop();
   }
 });
+
+test('HTTP API rejects unsupported routes and malformed content types', async () => {
+  const server = await startIsolatedServer({ settings: {}, statsDB: {} });
+  try {
+    const missing = await fetch(`${server.baseUrl}/api/does-not-exist`);
+    assert.equal(missing.status, 404);
+
+    const wrongContentType = await fetch(`${server.baseUrl}/api/datos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ settings: {}, statsDB: {} })
+    });
+    assert.equal(wrongContentType.status, 400);
+  } finally {
+    await server.stop();
+  }
+});

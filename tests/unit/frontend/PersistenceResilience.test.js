@@ -53,3 +53,23 @@ test('storage quota and server sync failures are non-fatal', async () => {
   assert.doesNotThrow(() => persistence.saveStatsDB(false));
   await assert.rejects(persistence.loadFromServer(), /offline/);
 });
+
+test('partial server payload does not erase valid local defaults', async () => {
+  const state = { settings: { volume: 80, muted: false }, statsDB: { ALFA: { name: 'ALFA' } } };
+  const persistence = createGameDataPersistence({
+    storage: { getItem: () => null, setItem: () => {} },
+    settingsKey: 'settings',
+    statsKey: 'stats',
+    loadServerData: async () => ({ available: true, data: { settings: null, statsDB: [] } }),
+    saveServerData: async () => ({ ok: true }),
+    getSettings: () => state.settings,
+    getStatsDB: () => state.statsDB,
+    setStatsDB: (statsDB) => { state.statsDB = statsDB; },
+    applyLoadedSettings: (settings) => { state.settings = { ...state.settings, ...settings }; },
+    ensureUniqueFriendCodes: () => false
+  });
+
+  await persistence.loadFromServer();
+  assert.deepEqual(state.settings, { volume: 80, muted: false });
+  assert.deepEqual(state.statsDB, { ALFA: { name: 'ALFA' } });
+});

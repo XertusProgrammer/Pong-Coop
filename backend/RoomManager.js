@@ -61,6 +61,7 @@ export default class RoomManager {
     this.dataStore = dataStore;
     this.rooms = new Map();
     this.playerRooms = new Map();
+    this.pendingSockets = new Set();
   }
 
   attach(socket) {
@@ -110,12 +111,14 @@ export default class RoomManager {
   }
 
   async createRoom(socket, payload = {}) {
-    if (this.playerRooms.has(socket.id)) return this.fail(socket, 'Ya estás en una sala.');
+    if (this.playerRooms.has(socket.id) || this.pendingSockets.has(socket.id)) return this.fail(socket, 'Ya estás en una sala.');
     if (!payload || typeof payload !== 'object' || !['1v1', 'coop', 'custom'].includes(payload.mode)) return this.fail(socket, 'Selecciona un modo multijugador válido.');
     const customMatch = payload.mode === 'custom' ? normalizeCustomMatch(payload.customMatch) : null;
     if (payload.mode === 'custom' && !customMatch) {
       return this.fail(socket, 'Configura los dos jugadores en el modo personalizado o activa el modo espectador.');
     }
+    this.pendingSockets.add(socket.id);
+    try {
     const difficulty = DIFFICULTIES.has(payload.difficulty) ? payload.difficulty : 'easy';
     const profile = await this.resolveProfile(payload.profileName);
     if (!profile) return this.fail(socket, 'Selecciona un perfil guardado válido.');
@@ -140,27 +143,35 @@ export default class RoomManager {
     socket.emit('room-created', {
       code, mode: room.mode, difficulty, slot: 0, players: this.publicPlayers(room)
     });
+    } finally {
+      this.pendingSockets.delete(socket.id);
+    }
   }
 
   async joinRoom(socket, payload = {}) {
-    if (this.playerRooms.has(socket.id)) return this.fail(socket, 'Ya estás en una sala.');
+    if (this.playerRooms.has(socket.id) || this.pendingSockets.has(socket.id)) return this.fail(socket, 'Ya estás en una sala.');
     const code = typeof payload?.code === 'string' ? payload.code.trim().toUpperCase() : '';
     const room = this.rooms.get(code);
     if (!room || room.started || room.players.length >= 2) return this.fail(socket, 'La sala no existe o ya está completa.');
-    const profile = await this.resolveProfile(payload?.profileName);
-    if (!profile) return this.fail(socket, 'Selecciona un perfil guardado válido.');
-    if (room.started || room.players.length >= 2 || this.rooms.get(code) !== room) {
-      return this.fail(socket, 'La sala no existe o ya está completa.');
-    }
+    this.pendingSockets.add(socket.id);
+    try {
+      const profile = await this.resolveProfile(payload?.profileName);
+      if (!profile) return this.fail(socket, 'Selecciona un perfil guardado válido.');
+      if (room.started || room.players.length >= 2 || this.rooms.get(code) !== room) {
+        return this.fail(socket, 'La sala no existe o ya está completa.');
+      }
 
-    const index = room.players.length;
-    room.players.push({ socketId: socket.id, profile, ready: false });
-    this.playerRooms.set(socket.id, { room, index });
-    socket.join(code);
-    socket.emit('room-joined', {
-      code, mode: room.mode, difficulty: room.difficulty, slot: index, players: this.publicPlayers(room)
-    });
-    this.broadcastRoom(room);
+      const index = room.players.length;
+      room.players.push({ socketId: socket.id, profile, ready: false });
+      this.playerRooms.set(socket.id, { room, index });
+      socket.join(code);
+      socket.emit('room-joined', {
+        code, mode: room.mode, difficulty: room.difficulty, slot: index, players: this.publicPlayers(room)
+      });
+      this.broadcastRoom(room);
+    } finally {
+      this.pendingSockets.delete(socket.id);
+    }
   }
 
   publicPlayers(room) {

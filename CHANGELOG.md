@@ -2,6 +2,11 @@
 
 ## 2026-12-25
 
+- Se documentó la instalación de runtimes Playwright (Chromium, Firefox y WebKit) en [README.md](./README.md) y [docs/debug-y-pruebas.md](./docs/debug-y-pruebas.md), incluidos casos en los que Linux pueda requerir dependencias del sistema.
+- Se amplió la batería con pruebas de concurrencia y payloads defensivos en salas, propiedades físicas acotadas, persistencia parcial/corrupta, rutas HTTP negativas y límites arquitectónicos de imports. También se añadió una matriz de humo responsive/accesible para Chromium, Firefox y WebKit, que registra skips claros cuando el runtime no tiene instalados esos navegadores. Se corrigió la carga de datos de servidor para ignorar `settings` y `statsDB` que sean arrays y evitar borrar datos locales válidos. Verificación: 54 pruebas unitarias, 8 de integración y 2 arquitectónicas aprobadas. Tras instalar los runtimes Playwright, la matriz de Chromium, Firefox y WebKit pasó sin skips.
+
+## 2026-12-25
+
 - En el modo 2 vs 1 cooperativo, un pase desde la pala trasera a la pala delantera puede recibirse por detrás y aumenta la velocidad de la pelota un 25 % en los motores local y de red sin cambiar su dirección. Se añadieron comprobaciones específicas para el pase y su impulso.
 - Se reorganizó la suite en [tests/unit/backend](./tests/unit/backend), [tests/unit/frontend](./tests/unit/frontend), [tests/integration](./tests/integration), [tests/e2e](./tests/e2e), [tests/architecture](./tests/architecture) y [tests/support](./tests/support); las utilidades antes ubicadas en `testSupport/` pasan a `tests/support/`. Los tests aislados quedaron separados de las pruebas de integración y navegador, y se añadieron scripts `test:unit`, `test:integration`, `test:e2e` y `test:architecture` manteniendo `npm test`.
 - Se revisó y actualizó la documentación técnica de [docs/](./docs): el mapa de arquitectura refleja las carpetas y módulos actuales, incluidos `tests/` y `testSupport/`, y la guía de pruebas describe la organización real de la suite.
