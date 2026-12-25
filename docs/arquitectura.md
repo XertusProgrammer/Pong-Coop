@@ -6,7 +6,7 @@
 - `backend/`: servidor HTTP, persistencia y partidas multijugador en red local.
 - `shared/`: constantes y reglas físicas que comparten el navegador y el servidor.
 - `data/`: datos persistidos locales, incluidos ajustes y perfiles; el archivo de guardado no se versiona.
-- `test/`: pruebas automatizadas.
+- `tests/`: pruebas automatizadas, organizadas por tipo (`unit`, `integration`, `e2e`, `architecture`) y con utilidades compartidas en `support/`.
 
 El motor local se ejecuta en el navegador; el motor de las partidas multijugador en red local se ejecuta en el servidor. No son el mismo motor. Mantén en `shared/` únicamente las reglas que necesiten ambos lados.
 
@@ -59,6 +59,7 @@ docs/
 frontend/
   css/
   js/
+    audio.js
     game/
       aiController.js
       canvasRenderer.js
@@ -68,18 +69,36 @@ frontend/
       matchStats.js
       renderer.js
     gameDataPersistence.js
+    main.js
+    network.js
     profiles/
+      profileRules.js
+    state.js
     ui/
       customMatchScreen.js
+      customMatchUI.js
       menuScreen.js
+      menuUI.js
       settingsScreen.js
+      settingsUI.js
       statsScreen.js
-    ui/
+      statsUI.js
 shared/
+  dataSchema.js
   friendCodes.js
   game/
+    constants.js
     matchStats.js
-test/
+    physics.js
+tests/
+  architecture/
+  integration/
+  e2e/
+  support/
+    isolatedServer.js
+  unit/
+    backend/
+    frontend/
 ```
 
 Al añadir una funcionalidad, coloca las reglas de juego en el módulo responsable, la presentación en `frontend/` y cualquier regla realmente compartida en `shared/`.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import RoomManager from '../backend/RoomManager.js';
+import RoomManager from '../../../backend/RoomManager.js';
 
 function createSocket(id) {
   const handlers = new Map();

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { startIsolatedServer } from '../testSupport/isolatedServer.js';
+import { startIsolatedServer } from '../support/isolatedServer.js';
 
 test('HTTP server serves the frontend and validates isolated data API requests', async () => {
   const server = await startIsolatedServer();

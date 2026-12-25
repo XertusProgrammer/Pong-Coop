@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## 2026-12-25
+
+- Se reorganizó la suite en [tests/unit/backend](./tests/unit/backend), [tests/unit/frontend](./tests/unit/frontend), [tests/integration](./tests/integration), [tests/e2e](./tests/e2e), [tests/architecture](./tests/architecture) y [tests/support](./tests/support); las utilidades antes ubicadas en `testSupport/` pasan a `tests/support/`. Los tests aislados quedaron separados de las pruebas de integración y navegador, y se añadieron scripts `test:unit`, `test:integration`, `test:e2e` y `test:architecture` manteniendo `npm test`.
+- Se revisó y actualizó la documentación técnica de [docs/](./docs): el mapa de arquitectura refleja las carpetas y módulos actuales, incluidos `tests/` y `testSupport/`, y la guía de pruebas describe la organización real de la suite.
+- Se reorganizaron las pruebas en [tests/backend](./tests/backend), [tests/frontend](./tests/frontend), [tests/integration](./tests/integration) y [tests/architecture](./tests/architecture), manteniendo el descubrimiento automático de `node --test`. Se reforzó la resiliencia de los manejadores multijugador frente a payloads nulos o malformados y se añadieron pruebas de limpieza de salas, entrada obsoleta y persistencia del navegador con datos corruptos o almacenamiento/red no disponibles. Verificación: 69 pruebas aprobadas y `npm run build` correcto.
+
 ## 2026-12-18
 
 - Se corrigió la carga de las apariencias de perfiles multijugador guardados con el esquema actual, por lo que cada participante conserva el color y la pala que tiene equipados. El anfitrión ahora puede usar el modo debug durante la partida en red, incluidos los ajustes de pala y velocidad; el segundo jugador no puede activarlo y las partidas con debug no guardan estadísticas. Se añadió al anfitrión un botón para copiar el código de sala y se retiró esa función de la lista local de pendientes. Verificación: 65 pruebas aprobadas, incluida la prueba de navegador con dos clientes, y `npm run build` correcto.

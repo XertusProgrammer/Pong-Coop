@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const projectDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const projectDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const serverFile = path.join(projectDir, 'backend', 'server.js');
 
 function waitForServerPort(child) {

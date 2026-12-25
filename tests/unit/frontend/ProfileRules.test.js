@@ -5,7 +5,7 @@ import {
   ensurePlayerProfile,
   enforceProfileOwnership,
   isDifficultyUnlocked
-} from '../frontend/js/profiles/profileRules.js';
+} from '../../../frontend/js/profiles/profileRules.js';
 
 test('new profiles receive default progression, balance and mode statistics', () => {
   const statsDB = {};

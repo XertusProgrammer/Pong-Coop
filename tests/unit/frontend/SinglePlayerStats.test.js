@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyMatchStats } from '../frontend/js/game/matchStats.js';
+import { applyMatchStats } from '../../../frontend/js/game/matchStats.js';
 
 function createProfile(name) {
   const bucket = () => ({ played: 0, wins: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, bestRally: 0 });

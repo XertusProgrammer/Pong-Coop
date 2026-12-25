@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { predictBallYAtX, updateAIPaddles, updateRogyPaddles } from '../frontend/js/game/aiController.js';
+import { predictBallYAtX, updateAIPaddles, updateRogyPaddles } from '../../../frontend/js/game/aiController.js';
 
 test('ball prediction accounts for wall bounces before reaching the target', () => {
   const ball = { x: 100, y: 500, vx: 200, vy: 100, radius: 10 };

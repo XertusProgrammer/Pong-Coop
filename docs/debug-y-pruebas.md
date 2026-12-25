@@ -23,7 +23,11 @@ Las partidas en las que se activa el debug no actualizan las estadísticas norma
 
 Desde la carpeta del proyecto:
 
-- `npm test`: ejecuta las pruebas unitarias, de servidor y de flujos en navegador.
+- `npm test`: ejecuta la suite descubierta por `node --test`.
+- `npm run test:unit`: ejecuta las pruebas aisladas de `tests/unit/backend/` y `tests/unit/frontend/`.
+- `npm run test:integration`: ejecuta las pruebas de integración de `tests/integration/`.
+- `npm run test:e2e`: ejecuta los flujos de navegador de `tests/e2e/`.
+- `npm run test:architecture`: ejecuta las comprobaciones de estructura de `tests/architecture/`.
 - `npm run build`: comprueba la sintaxis de los módulos del proyecto.
 
-Estas pruebas son independientes del debug manual descrito arriba.
+La carpeta `tests/support/` contiene utilidades usadas por las pruebas, como el servidor aislado. Las pruebas unitarias aisladas no levantan servidor ni navegador y pueden usar dependencias simuladas; las pruebas de integración pueden levantar componentes o servidores reales; las pruebas E2E usan Playwright/Chromium y pueden requerir el navegador configurado en el entorno. Estas pruebas son independientes del debug manual descrito arriba.

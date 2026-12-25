@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { access } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { startIsolatedServer } from '../testSupport/isolatedServer.js';
+import { startIsolatedServer } from '../support/isolatedServer.js';
 
 const browserExecutable = await findBrowserExecutable();
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadServerData, saveServerData } from '../frontend/js/state.js';
+import { loadServerData, saveServerData } from '../../../frontend/js/state.js';
 
 async function withMockFetch(mockFetch, callback) {
   const originalFetch = globalThis.fetch;

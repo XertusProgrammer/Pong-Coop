@@ -14,12 +14,12 @@ test('architecture keeps shared rules and side-effect boundaries in their owning
     server,
     profileRules
   ] = await Promise.all([
-    fs.readFile(sourcePath('../frontend/js/main.js'), 'utf8'),
-    fs.readFile(sourcePath('../frontend/js/game/aiController.js'), 'utf8'),
-    fs.readFile(sourcePath('../backend/GameEngine.js'), 'utf8'),
-    fs.readFile(sourcePath('../backend/RoomManager.js'), 'utf8'),
-    fs.readFile(sourcePath('../backend/server.js'), 'utf8'),
-    fs.readFile(sourcePath('../frontend/js/profiles/profileRules.js'), 'utf8')
+    fs.readFile(sourcePath('../../frontend/js/main.js'), 'utf8'),
+    fs.readFile(sourcePath('../../frontend/js/game/aiController.js'), 'utf8'),
+    fs.readFile(sourcePath('../../backend/GameEngine.js'), 'utf8'),
+    fs.readFile(sourcePath('../../backend/RoomManager.js'), 'utf8'),
+    fs.readFile(sourcePath('../../backend/server.js'), 'utf8'),
+    fs.readFile(sourcePath('../../frontend/js/profiles/profileRules.js'), 'utf8')
   ]);
 
   assert.match(aiController, /from '\.\.\/\.\.\/\.\.\/shared\/game\/physics\.js'/);

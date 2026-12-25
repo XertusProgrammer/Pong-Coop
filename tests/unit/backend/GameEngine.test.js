@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import GameEngine from '../backend/GameEngine.js';
-import { clampPaddleY, getPaddleBounce } from '../shared/game/physics.js';
-import { HUMAN_PADDLE_SPEED } from '../shared/game/constants.js';
+import GameEngine from '../../../backend/GameEngine.js';
+import { clampPaddleY, getPaddleBounce } from '../../../shared/game/physics.js';
+import { HUMAN_PADDLE_SPEED } from '../../../shared/game/constants.js';
 
 const players = [
   { name: 'XERTUS', color: '#00f3ff', lurkSkin: true },

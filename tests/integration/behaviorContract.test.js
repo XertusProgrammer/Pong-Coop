@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HUMAN_PADDLE_SPEED } from '../shared/game/constants.js';
-import { getRallyBallSpeed } from '../shared/game/physics.js';
-import { createEmptyStatsBucket } from '../shared/game/matchStats.js';
-import { createLocalSimulation } from '../frontend/js/game/localSimulation.js';
-import { createGameDataPersistence } from '../frontend/js/gameDataPersistence.js';
-import { updateOnlineMatchStats } from '../backend/matchResults.js';
+import { HUMAN_PADDLE_SPEED } from '../../shared/game/constants.js';
+import { getRallyBallSpeed } from '../../shared/game/physics.js';
+import { createEmptyStatsBucket } from '../../shared/game/matchStats.js';
+import { createLocalSimulation } from '../../frontend/js/game/localSimulation.js';
+import { createGameDataPersistence } from '../../frontend/js/gameDataPersistence.js';
+import { updateOnlineMatchStats } from '../../backend/matchResults.js';
 
 test('game behavior contract preserves local movement, collision, serving, stats and persistence', async (t) => {
   await t.test('local controls and paddle collision retain their expected speeds and outcomes', () => {
