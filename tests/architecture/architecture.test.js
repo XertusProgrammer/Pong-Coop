@@ -32,11 +32,11 @@ test('architecture keeps shared rules and side-effect boundaries in their owning
   assert.doesNotMatch(main, /function updateBallAndCollisions\s*\(/);
   assert.doesNotMatch(main, /localStorage\./);
 
-  assert.match(roomManager, /updateOnlineMatchStats/);
+  assert.match(roomManager, /updatePlayerOnlineMatchStats/);
   assert.doesNotMatch(roomManager, /defaultBucket|bucket\.played\s*\+=/);
   assert.match(server, /registerDataRoutes/);
-  assert.match(server, /JsonDataStore/);
-  assert.doesNotMatch(server, /class JsonDataStore/);
+  assert.match(server, /SqliteAccountStore/);
+  assert.doesNotMatch(server, /JsonDataStore/);
   assert.match(profileRules, /shared\/game\/matchStats\.js/);
 });
 

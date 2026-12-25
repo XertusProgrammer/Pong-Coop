@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import GameEngine from './GameEngine.js';
-import { updateOnlineMatchStats } from './matchResults.js';
-import { normalizeDataForRuntime } from '../shared/dataSchema.js';
+import { updatePlayerOnlineMatchStats } from './matchResults.js';
+import { normalizeDataForRuntime, normalizeDataForStorage } from '../shared/dataSchema.js';
+import { parseCookies } from './authRoutes.js';
 import { BALL_BASE_SPEED } from '../shared/game/constants.js';
 import { clampPaddleY, getRallyBallSpeed } from '../shared/game/physics.js';
 
@@ -56,9 +57,10 @@ function normalizeRoomVisuals(visuals) {
 }
 
 export default class RoomManager {
-  constructor(io, dataStore) {
+  constructor(io, accountStore) {
     this.io = io;
-    this.dataStore = dataStore;
+    this.accountStore = accountStore;
+    this.dataStore = typeof accountStore?.getUserBySession === 'function' ? null : accountStore;
     this.rooms = new Map();
     this.playerRooms = new Map();
     this.pendingSockets = new Set();
@@ -96,18 +98,30 @@ export default class RoomManager {
     return code;
   }
 
-  async resolveProfile(name) {
+  authenticatedUser(socket) {
+    if (this.dataStore) return { id: 'legacy' };
+    const cookieHeader = socket.handshake?.headers?.cookie;
+    const token = parseCookies(cookieHeader).pong_session;
+    return this.accountStore.getUserBySession(token);
+  }
+
+  async resolveProfile(socket, name) {
+    const user = this.authenticatedUser(socket);
+    if (!user) return null;
     const profileName = normalizeProfileName(name);
     if (!profileName) return null;
-    const data = normalizeDataForRuntime(await this.dataStore.read());
+    const stored = this.dataStore
+      ? await this.dataStore.read()
+      : this.accountStore.readPlayerData(user.id);
+    const data = normalizeDataForRuntime(stored || {});
     const record = data.statsDB?.[profileName];
     if (!record) return null;
-    return {
+    return { userId: user.id, profile: {
       name: record.name || profileName,
       color: typeof record.color === 'string' ? record.color : '#00f3ff',
       lurkSkin: Boolean(record.lurkSkin && record.lurkUnlocked),
       rogerSkin: Boolean(record.rogerSkin && record.rogerUnlocked)
-    };
+    } };
   }
 
   async createRoom(socket, payload = {}) {
@@ -120,8 +134,9 @@ export default class RoomManager {
     this.pendingSockets.add(socket.id);
     try {
     const difficulty = DIFFICULTIES.has(payload.difficulty) ? payload.difficulty : 'easy';
-    const profile = await this.resolveProfile(payload.profileName);
-    if (!profile) return this.fail(socket, 'Selecciona un perfil guardado válido.');
+    const resolved = await this.resolveProfile(socket, payload.profileName);
+    if (!resolved) return this.fail(socket, 'Selecciona un perfil guardado válido.');
+    const { userId, profile } = resolved;
 
     const code = this.createCode();
     const room = {
@@ -130,7 +145,7 @@ export default class RoomManager {
       difficulty,
       customMatch,
       visuals: normalizeRoomVisuals(payload.visuals),
-      players: [{ socketId: socket.id, profile, ready: false }],
+      players: [{ socketId: socket.id, userId, profile, ready: false }],
       engine: null,
       timer: null,
       started: false,
@@ -155,14 +170,15 @@ export default class RoomManager {
     if (!room || room.started || room.players.length >= 2) return this.fail(socket, 'La sala no existe o ya está completa.');
     this.pendingSockets.add(socket.id);
     try {
-      const profile = await this.resolveProfile(payload?.profileName);
-      if (!profile) return this.fail(socket, 'Selecciona un perfil guardado válido.');
+      const resolved = await this.resolveProfile(socket, payload?.profileName);
+      if (!resolved) return this.fail(socket, 'Selecciona un perfil guardado válido.');
+      const { userId, profile } = resolved;
       if (room.started || room.players.length >= 2 || this.rooms.get(code) !== room) {
         return this.fail(socket, 'La sala no existe o ya está completa.');
       }
 
       const index = room.players.length;
-      room.players.push({ socketId: socket.id, profile, ready: false });
+      room.players.push({ socketId: socket.id, userId, profile, ready: false });
       this.playerRooms.set(socket.id, { room, index });
       socket.join(code);
       socket.emit('room-joined', {
@@ -284,8 +300,25 @@ export default class RoomManager {
       return;
     }
     try {
-      const updatedData = await this.dataStore.update((data) => updateOnlineMatchStats(data, room, result));
-      this.io.to(room.code).emit('game-over', { ...result, data: updatedData });
+      if (this.dataStore) {
+        const updatedData = await this.dataStore.update((data) => {
+          const runtime = normalizeDataForRuntime(data);
+          for (let index = 0; index < room.players.length; index++) {
+            updatePlayerOnlineMatchStats(runtime, room, result, index);
+          }
+          return normalizeDataForStorage(runtime);
+        });
+        this.io.to(room.code).emit('game-over', { ...result, data: normalizeDataForRuntime(updatedData) });
+        return;
+      }
+      for (let index = 0; index < room.players.length; index++) {
+        const player = room.players[index];
+        const stored = this.accountStore.readPlayerData(player.userId);
+        const runtime = normalizeDataForRuntime(stored || {});
+        updatePlayerOnlineMatchStats(runtime, room, result, index);
+        this.accountStore.writePlayerData(player.userId, normalizeDataForStorage(runtime));
+        this.io.to(player.socketId).emit('game-over', { ...result, data: runtime });
+      }
     } catch (error) {
       console.error(`No se pudieron guardar las estadísticas de la sala ${room.code}.`, error);
       this.io.to(room.code).emit('room-error', { message: 'La partida terminó, pero no se pudieron guardar las estadísticas.' });

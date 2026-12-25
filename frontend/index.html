@@ -76,6 +76,9 @@
         </svg>
         <span id="labelFullscreen">Pantalla Completa</span>
       </button>
+      <button id="btnLogout" class="arcade-btn" type="button" title="Cerrar sesión">
+        <span id="accountName">Cuenta</span>
+      </button>
     </div>
   </header>
 
@@ -592,7 +595,22 @@
     Usa el menú para configurar la partida y desafía tus reflejos en la arena.
   </footer>
 
-  
+  <div id="authOverlay" class="auth-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <form id="authForm" class="auth-card">
+      <p class="hero-subtitle">PONG ARCADE NEÓN</p>
+      <h2 id="authTitle" class="overlay-heading">INICIAR SESIÓN</h2>
+      <div class="auth-tabs" role="tablist">
+        <button id="authLoginTab" type="button" class="auth-tab active">Iniciar sesión</button>
+        <button id="authRegisterTab" type="button" class="auth-tab">Crear cuenta</button>
+      </div>
+      <label for="authUsername">Nombre de usuario</label>
+      <input id="authUsername" name="username" autocomplete="username" maxlength="24" required />
+      <label for="authPassword">Contraseña</label>
+      <input id="authPassword" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required />
+      <p id="authError" class="auth-error" aria-live="polite"></p>
+      <button id="authSubmit" type="submit" class="primary-cta">ENTRAR</button>
+    </form>
+  </div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script type="module" src="./js/main.js"></script>

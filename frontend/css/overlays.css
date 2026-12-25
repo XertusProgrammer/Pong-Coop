@@ -1,3 +1,75 @@
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(2, 5, 18, 0.96);
+  backdrop-filter: blur(12px);
+}
+
+.auth-overlay.hidden {
+  display: none;
+}
+
+.auth-card {
+  width: min(420px, calc(100vw - 2rem));
+  padding: 1.75rem;
+  border: 1px solid rgba(0, 243, 255, 0.35);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.98), rgba(3, 7, 18, 0.98));
+  box-shadow: 0 0 50px rgba(0, 243, 255, 0.12);
+  text-align: center;
+}
+
+.auth-card label {
+  display: block;
+  margin: 0.85rem 0 0.35rem;
+  color: var(--text-muted);
+  text-align: left;
+}
+
+.auth-card input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 8px;
+  background: #090d1b;
+  color: #fff;
+  font: inherit;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.auth-tab {
+  padding: 0.65rem;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.auth-tab.active {
+  border-color: var(--cyan-neon);
+  color: #fff;
+  box-shadow: 0 0 14px rgba(0, 243, 255, 0.18);
+}
+
+.auth-error {
+  min-height: 1.25rem;
+  margin: 0.65rem 0;
+  color: #ff7b7b;
+  font-size: 0.85rem;
+}
+
 .multiplayer-menu-entry {
   width: 100%;
   margin-top: 0.6rem;

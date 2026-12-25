@@ -2,6 +2,21 @@
 
 ## 2026-12-25
 
+- Se corrigió el modelo de acceso: registro e inicio de sesión usan nombre de usuario y contraseña; el ID `PONG-XXXX-XXXX` queda como identificador interno de almacenamiento y ya no es una credencial. Los nombres de perfiles permanecen independientes de la cuenta.
+
+## 2026-12-25
+- Las cuentas dejaron de tener nombre de usuario y pasan a identificarse únicamente por un ID generado `PONG-XXXX-XXXX`, asociado a la contraseña. Los nombres de jugadores/perfiles son independientes de la cuenta. Se eliminó la base SQLite existente para probar desde cero y se creó el esquema nuevo al arrancar el servidor. Verificación: `npm run build` correcto y registro de prueba por ID correcto.
+
+## 2026-12-25
+- Se ajustó la caché local del navegador para que, al cargar una cuenta, los datos de SQLite sustituyan las claves locales de ajustes y estadísticas una vez completada la sincronización. Cerrar sesión no elimina la caché local. Verificación: `npm run build` y 54 pruebas unitarias aprobadas.
+
+## 2026-12-25
+- Se retiró `data/pong_datos.json` y el almacén JSON heredado. Las salas multijugador ahora obtienen perfiles de SQLite mediante la sesión del socket y guardan las estadísticas terminadas en los datos del jugador autenticado. Verificación: `npm run build`, 54 pruebas unitarias y 2 arquitectónicas aprobadas.
+
+## 2026-12-25
+- Se añadió autenticación de cuentas con SQLite: registro e inicio de sesión, sesiones mediante cookie HTTP-only, cierre de sesión y datos del jugador asociados a cada usuario. Las contraseñas se almacenan como hashes scrypt con sal aleatoria, no como texto plano; el JSON global deja de utilizarse para los datos privados de cuentas. Se añadió la pantalla inicial de acceso y el identificador de cuenta en la barra superior. Verificación: `npm run build` correcto y prueba manual de registro, sesión y lectura de datos autenticados correcta.
+
+## 2026-12-25
 - Se documentó la instalación de runtimes Playwright (Chromium, Firefox y WebKit) en [README.md](./README.md) y [docs/debug-y-pruebas.md](./docs/debug-y-pruebas.md), incluidos casos en los que Linux pueda requerir dependencias del sistema.
 - Se amplió la batería con pruebas de concurrencia y payloads defensivos en salas, propiedades físicas acotadas, persistencia parcial/corrupta, rutas HTTP negativas y límites arquitectónicos de imports. También se añadió una matriz de humo responsive/accesible para Chromium, Firefox y WebKit, que registra skips claros cuando el runtime no tiene instalados esos navegadores. Se corrigió la carga de datos de servidor para ignorar `settings` y `statsDB` que sean arrays y evitar borrar datos locales válidos. Verificación: 54 pruebas unitarias, 8 de integración y 2 arquitectónicas aprobadas. Tras instalar los runtimes Playwright, la matriz de Chromium, Firefox y WebKit pasó sin skips.
 

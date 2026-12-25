@@ -3,26 +3,28 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server as SocketServer } from 'socket.io';
-import JsonDataStore from './JsonDataStore.js';
 import RoomManager from './RoomManager.js';
 import { registerDataRoutes } from './dataRoutes.js';
+import { registerAuthRoutes } from './authRoutes.js';
+import SqliteAccountStore from './SqliteAccountStore.js';
 import { getLanAddress } from './serverConfig.js';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const projectDir = path.resolve(currentDir, '..');
 const frontendDir = path.join(projectDir, 'frontend');
 const sharedDir = path.join(projectDir, 'shared');
-const dataFile = process.env.PONG_DATA_FILE || path.join(projectDir, 'data', 'pong_datos.json');
+const accountsFile = process.env.PONG_ACCOUNTS_DB || path.join(projectDir, 'data', 'pong_accounts.sqlite');
 const port = process.env.PORT === undefined ? 3000 : Number(process.env.PORT);
-const dataStore = new JsonDataStore(dataFile);
+const accountStore = new SqliteAccountStore(accountsFile);
 const app = express();
 const httpServer = createServer(app);
 const io = new SocketServer(httpServer);
-const roomManager = new RoomManager(io, dataStore);
+const roomManager = new RoomManager(io, accountStore);
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '5mb', strict: true }));
-registerDataRoutes(app, dataStore);
+registerAuthRoutes(app, accountStore);
+registerDataRoutes(app, accountStore);
 app.use('/shared', express.static(sharedDir, {
   etag: false,
   lastModified: false,
@@ -58,4 +60,4 @@ httpServer.listen(port, '0.0.0.0', () => {
   console.log('==========================================================');
 });
 
-export { app, httpServer, io, roomManager, dataStore };
+export { app, httpServer, io, roomManager, accountStore };

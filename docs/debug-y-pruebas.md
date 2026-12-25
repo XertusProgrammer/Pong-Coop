@@ -1,5 +1,7 @@
 # Debug y pruebas
 
+Las pruebas de datos que accedan a `/api/datos` deben iniciar sesión primero o usar una sesión de prueba válida; la ruta ya no permite consultas anónimas. Para probar cuentas manualmente, crea una cuenta desde la pantalla inicial y usa su sesión en el navegador.
+
 Esta página separa las herramientas manuales dentro del juego de las pruebas automatizadas del proyecto.
 
 ## Debug del menú

@@ -1,5 +1,5 @@
 node_modules/
 .env
 *.tmp
-/data/pong_datos.json
+/data/pong_accounts.sqlite*
 /Cambios a añadir.txt

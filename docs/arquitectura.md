@@ -5,7 +5,7 @@
 - `frontend/`: página, estilos e interfaz que se ejecutan en el navegador.
 - `backend/`: servidor HTTP, persistencia y partidas multijugador en red local.
 - `shared/`: constantes y reglas físicas que comparten el navegador y el servidor.
-- `data/`: datos persistidos locales, incluidos ajustes y perfiles; el archivo de guardado no se versiona.
+- `data/`: base persistida de cuentas y datos de juego; el archivo SQLite no se versiona.
 - `tests/`: pruebas automatizadas, organizadas por tipo (`unit`, `integration`, `e2e`, `architecture`) y con utilidades compartidas en `support/`.
 
 El motor local se ejecuta en el navegador; el motor de las partidas multijugador en red local se ejecuta en el servidor. No son el mismo motor. Mantén en `shared/` únicamente las reglas que necesiten ambos lados.
@@ -30,28 +30,36 @@ El motor local se ejecuta en el navegador; el motor de las partidas multijugador
 - **Simulación de partidas multijugador:** `backend/GameEngine.js`.
 - **Creación, unión y cierre de salas:** `backend/RoomManager.js`.
 - **Composición y arranque HTTP:** `backend/server.js`.
-- **Rutas de datos y códigos de amigo:** `backend/dataRoutes.js`.
-- **Almacenamiento JSON serializado:** `backend/JsonDataStore.js`.
+- **Registro, inicio de sesión, cierre de sesión y sesión actual:** `backend/authRoutes.js`; autenticación frente a SQLite.
+- **Almacenamiento de cuentas, sesiones y datos de jugador:** `backend/SqliteAccountStore.js`.
+- **Rutas de datos privadas y códigos de amigo:** `backend/dataRoutes.js`.
 - **Estadísticas de partidas online:** `backend/matchResults.js`; el ciclo de vida de salas queda en `backend/RoomManager.js`.
 - **Composición, ciclo de vida y coordinación de partidas:** `frontend/js/main.js`. Conecta el estado del juego con los módulos de `frontend/js/game/` y las pantallas de `frontend/js/ui/`.
 - **Simulación local de movimiento, colisiones y puntuación:** `frontend/js/game/localSimulation.js`; mantiene los efectos de audio y presentación detrás de callbacks.
+- **Acceso y cierre de sesión en el navegador:** `frontend/js/authScreen.js`.
 - **Persistencia local y sincronización de ajustes/perfiles:** `frontend/js/gameDataPersistence.js`; `frontend/js/state.js` contiene el transporte HTTP del navegador.
 - **Renderizado del canvas:** `frontend/js/game/canvasRenderer.js`; **controles de juego:** `frontend/js/game/inputController.js`; **construcción de palas y consultas de partida:** `frontend/js/game/localMatch.js`.
 - **Comunicación del navegador con las salas multijugador:** `frontend/js/network.js`.
-- **Archivo de guardado local:** `data/pong_datos.json` (ignorado por Git; una instalación nueva lo crea al guardar).
+- **Base de cuentas y datos:** `data/pong_accounts.sqlite` (ignorada por Git; se crea al iniciar el servidor). Contiene nombres de usuario, IDs internos de cuenta, hashes scrypt y sales de contraseñas, sesiones y datos de jugador.
+- **Variable de ruta:** `PONG_ACCOUNTS_DB` cambia la ubicación de SQLite.
+
+Las rutas privadas de `/api/datos` requieren una sesión válida y usan el usuario autenticado como propietario de los datos. El navegador no debe enviar el identificador de usuario como autoridad de acceso.
+
+Las sesiones se mantienen en una cookie HTTP-only. Las contraseñas no se guardan en texto plano: SQLite guarda el hash scrypt y su sal aleatoria.
 
 ## Organización por carpetas
 
 ```text
 backend/
-  JsonDataStore.js
+  SqliteAccountStore.js
+  authRoutes.js
   GameEngine.js
   RoomManager.js
   dataRoutes.js
   matchResults.js
   serverConfig.js
   server.js
-data/ # directorio local; los datos no se versionan
+data/ # directorio local; SQLite no se versiona
 docs/
   arquitectura.md
   debug-y-pruebas.md
@@ -59,6 +67,7 @@ docs/
 frontend/
   css/
   js/
+    authScreen.js
     audio.js
     game/
       aiController.js

@@ -40,14 +40,11 @@ function waitForServerPort(child) {
 
 export async function startIsolatedServer(initialData) {
   const temporaryDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pong-test-'));
-  const dataFile = path.join(temporaryDir, 'pong_datos.json');
-  if (initialData !== undefined) {
-    await fs.writeFile(dataFile, `${JSON.stringify(initialData, null, 2)}\n`, 'utf8');
-  }
+  const accountsFile = path.join(temporaryDir, 'pong_accounts.sqlite');
 
   const child = spawn(process.execPath, [serverFile], {
     cwd: projectDir,
-    env: { ...process.env, PORT: '0', PONG_DATA_FILE: dataFile },
+    env: { ...process.env, PORT: '0', PONG_ACCOUNTS_DB: accountsFile },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   const childClosed = new Promise((resolve) => child.once('close', resolve));

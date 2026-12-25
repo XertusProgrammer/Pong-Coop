@@ -2,6 +2,7 @@ import { initializeNetwork } from './network.js';
 import { configureAudio, ensureAudioContext, playTone, playPaddleSound, playWallSound, playScoreSound, playVictoryFanfare, playButtonSound } from './audio.js';
 import { LOGICAL_WIDTH, LOGICAL_HEIGHT, BALL_BASE_SPEED, SERVE_DELAY_SECONDS, LURK_PADDLE_HEIGHT, LURK_PADDLE_WIDTH, LURK_SHOT_MULTIPLIER, LURK_BOSS_COLOR, ROGER_PADDLE_HEIGHT, ROGER_PADDLE_WIDTH, ROGER_BOSS_COLOR, ROGY_COMPANION_COLOR, ROGY_PADDLE_HEIGHT, ROGY_PADDLE_WIDTH, MAX_ROGERS_PER_TEAM, AI_FIXED_COLOR, HUMAN_PADDLE_SIZES, AI_PROFILES, ROGY_SPEED_PROFILES } from '../../shared/game/constants.js';
 import { loadServerData, saveServerData } from './state.js';
+import { requireAuthentication, logout } from './authScreen.js';
 import { createGameDataPersistence } from './gameDataPersistence.js';
 import { FRIEND_CODE_PATTERN, generateFriendCode, normalizeFriendCode } from '../../shared/friendCodes.js';
 import { normalizeRemoteSnapshot } from './game/renderer.js';
@@ -1096,6 +1097,10 @@ import {
       };
 
       async function init() {
+        const authenticatedUser = await requireAuthentication();
+        const accountName = document.getElementById('accountName');
+        if (accountName) accountName.textContent = authenticatedUser.username || 'Cuenta';
+        document.getElementById('btnLogout')?.addEventListener('click', logout);
         await loadFromLocalServer();
         menuScreen = createMenuScreen({
           settings,

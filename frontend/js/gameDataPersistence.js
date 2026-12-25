@@ -73,12 +73,32 @@ export function createGameDataPersistence({
     if (!result.available) return;
     const data = result.data;
     if (data && typeof data === 'object') {
-      if (data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings)) {
-        applyLoadedSettings(data.settings);
-      }
+      let settingsToApply = data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings)
+        ? data.settings
+        : null;
       if (data.statsDB && typeof data.statsDB === 'object' && !Array.isArray(data.statsDB)) {
         setStatsDB(data.statsDB);
         if (ensureUniqueFriendCodes(getStatsDB())) saveStatsDB();
+      }
+      if (settingsToApply) {
+        const sanitized = { ...settingsToApply };
+        const profiles = getStatsDB();
+        if (sanitized.p1Name && !profiles[String(sanitized.p1Name).trim().toUpperCase()]) {
+          sanitized.p1Name = 'JUGADOR 1';
+        }
+        if (sanitized.p2Name && !profiles[String(sanitized.p2Name).trim().toUpperCase()]) {
+          sanitized.p2Name = 'JUGADOR 2';
+        }
+        applyLoadedSettings(sanitized);
+        if (sanitized.p1Name !== settingsToApply.p1Name || sanitized.p2Name !== settingsToApply.p2Name) {
+          saveSettings();
+        }
+      }
+      try {
+        storage.setItem(settingsKey, JSON.stringify(getSettings()));
+        storage.setItem(statsKey, JSON.stringify(getStatsDB()));
+      } catch (error) {
+        console.warn('No se pudo actualizar la caché local de la cuenta.', error);
       }
     }
   }

@@ -1,5 +1,11 @@
 # Guía para jugadores
 
+## Cuentas
+
+Al abrir el juego se solicita iniciar sesión o crear una cuenta. El registro y el inicio de sesión usan el nombre de usuario y una contraseña de entre 8 y 128 caracteres. Internamente se genera un ID como `PONG-XXXX-XXXX` para distinguir el almacenamiento de la cuenta; ese ID no se usa para iniciar sesión. Los nombres de perfiles y jugadores pueden cambiarse independientemente y no modifican la cuenta.
+
+La cuenta se puede cerrar desde el botón de la barra superior. Cerrar sesión elimina la sesión activa y vuelve a solicitar el acceso. Los datos antiguos guardados antes de introducir cuentas no se migran automáticamente.
+
 ## Modos de juego
 
 - **1 vs IA:** juega en solitario contra un bot. Incluye dificultades progresivas y, en este modo, los duelos contra ROGER y LURK.
