@@ -3,6 +3,7 @@
 ## Alcance y ubicación
 - Lee package.json antes de verificar scripts.
 - Scripts reales: start, build, test, test:unit, test:integration, test:e2e y test:architecture.
+- Al crear, mover o renombrar archivos JS en frontend/, actualiza el script build de package.json y ejecuta npm run build.
 - Rutas principales: frontend/js, frontend/js/game, frontend/js/ui, backend, shared y tests.
 - `shared/` contiene lógica y constantes puras.
 - `shared/` no importa de `frontend/` ni `backend/`.

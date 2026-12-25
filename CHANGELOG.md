@@ -2,7 +2,11 @@
 
 ## 2026-12-25
 
-- Fase 3D: se creó `frontend/js/game/networkMatch.js` para centralizar snapshots, inicio, eventos y finalización de partidas en red mediante una fábrica con estado de red agrupado. `frontend/js/main.js` ahora delega esas operaciones y el script de construcción valida el nuevo módulo. Se añadieron reglas permanentes en `.github/copilot-instructions.md` y cobertura unitaria de la integración red local. Verificación: `npm test` aprobado con 115 pruebas, `npm run test:architecture` aprobado con 3 pruebas y `git diff --check` sin errores.
+- Se añadió a las instrucciones del workspace la regla de actualizar y ejecutar `build` al crear, mover o renombrar módulos JavaScript del frontend. Se eliminó el IIFE redundante de `frontend/js/main.js` manteniendo el orden y el momento de inicialización. Verificación: `npm run build`, `npm test` (115 pruebas), `npm run test:architecture` (3 pruebas) y `git diff --check` aprobados.
+
+## 2026-12-25
+
+- Se extrajo a `frontend/js/game/networkMatch.js` la integración de snapshots, inicio, eventos y finalización de partidas en red. `main.js` delega ahora estas operaciones mediante una fábrica con el estado de red agrupado. Se añadió cobertura unitaria y el script de construcción valida el módulo. Verificación: `npm test` (115 pruebas), `npm run test:architecture` (3 pruebas) y `git diff --check` aprobados.
 
 ## 2026-12-25
 

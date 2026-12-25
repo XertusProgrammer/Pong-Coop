@@ -93,6 +93,7 @@ test('application network and game APIs are passed explicitly instead of stored 
   assert.match(main, /networkApi\s*=\s*initializeNetwork\(gameApi\)/);
   assert.match(network, /return\s+networkApi\s*;/);
   assert.match(main, /createNetworkMatch\(/);
+  assert.doesNotMatch(main, /^\s*\(function\s*\(\)\s*\{/m);
 
   assert.match(main, /if\s*\(window\.__PONG_ENABLE_TEST_HOOKS__\)\s*\{[\s\S]*window\.__testGameApi\s*=/);
   assert.match(network, /if\s*\(window\.__PONG_ENABLE_TEST_HOOKS__\)\s*\{[\s\S]*window\.__testNetworkApi\s*=/);
