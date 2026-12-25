@@ -1,5 +1,6 @@
 import {
   BALL_BASE_SPEED,
+  COOP_PASS_SPEED_MULTIPLIER,
   HUMAN_PADDLE_SPEED,
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
@@ -103,8 +104,10 @@ export function createLocalSimulation({
 
     for (let i = 0; i < activePaddles.length; i++) {
       const paddle = activePaddles[i];
+      const coopPassReceive = matchConfig.mode === '2p_coop' && paddle.control === 'p1' &&
+        paddle.team === 'left' && ball.vx > 0 && matchConfig.coopPassPending;
       const movingTowardPaddle = (paddle.team === 'left' && ball.vx < 0) ||
-        (paddle.team === 'right' && ball.vx > 0);
+        (paddle.team === 'right' && ball.vx > 0) || coopPassReceive;
       if (!movingTowardPaddle) continue;
 
       if (
@@ -118,6 +121,8 @@ export function createLocalSimulation({
           matchConfig.maxRally = matchConfig.rallyHits;
         }
 
+        const incomingVx = ball.vx;
+        const incomingVy = ball.vy;
         const baseRallySpeed = getRallyBallSpeed(matchConfig.rallyHits, getSpeedFactorForMatch());
         if (paddle.isLurk) {
           ball.lurkBoosted = true;
@@ -126,13 +131,23 @@ export function createLocalSimulation({
           ball.lurkBoosted = false;
           ball.speed = baseRallySpeed;
         }
+        if (coopPassReceive) ball.speed *= COOP_PASS_SPEED_MULTIPLIER;
 
         const currentMult = ball.speed / BALL_BASE_SPEED;
         if (currentMult > matchConfig.maxSpeedMult) matchConfig.maxSpeedMult = currentMult;
 
-        const bounce = getPaddleBounce(ball, paddle);
-        ball.vx = bounce.vx;
-        ball.vy = bounce.vy;
+        if (coopPassReceive) {
+          const incomingMagnitude = Math.hypot(incomingVx, incomingVy);
+          if (incomingMagnitude > 0) {
+            const speedScale = ball.speed / incomingMagnitude;
+            ball.vx = incomingVx * speedScale;
+            ball.vy = incomingVy * speedScale;
+          }
+        } else {
+          const bounce = getPaddleBounce(ball, paddle);
+          ball.vx = bounce.vx;
+          ball.vy = bounce.vy;
+        }
 
         if (paddle.team === 'left') {
           ball.x = paddle.x + paddle.width + ball.radius + 1;
@@ -142,6 +157,13 @@ export function createLocalSimulation({
 
         paddle.hitGlow = 1.0;
         matchConfig.lastHitterControl = paddle.control;
+        if (matchConfig.mode === '2p_coop' && paddle.control === 'p2' && paddle.team === 'left') {
+          matchConfig.coopPassPending = true;
+        } else if (coopPassReceive) {
+          matchConfig.coopPassPending = false;
+        } else if (paddle.team === 'right') {
+          matchConfig.coopPassPending = false;
+        }
         playPaddleSound(paddle.isLurk, matchConfig.rallyHits);
         spawnParticles(ball.x, ball.y, paddle.isLurk ? '#fbbf24' : paddle.color, paddle.isLurk ? 22 : 14);
         if (paddle.isLurk || matchConfig.rallyHits >= 8) {

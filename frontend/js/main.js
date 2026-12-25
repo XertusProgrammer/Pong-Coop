@@ -537,6 +537,7 @@ import {
         ball.trail = [];
         matchConfig.rallyHits = 0;
         matchConfig.lastHitterControl = null;
+        matchConfig.coopPassPending = false;
 
         const angle = (Math.random() * 0.7 - 0.35);
         const dirX = directionToRight ? 1 : -1;

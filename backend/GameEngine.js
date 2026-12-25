@@ -2,6 +2,7 @@ import {
   AI_FIXED_COLOR,
   AI_PROFILES,
   BALL_BASE_SPEED,
+  COOP_PASS_SPEED_MULTIPLIER,
   HUMAN_PADDLE_SPEED,
   LURK_BOSS_COLOR,
   LURK_PADDLE_HEIGHT,
@@ -52,6 +53,7 @@ export default class GameEngine {
     this.ended = false;
     this.rallyHits = 0;
     this.maxRally = 0;
+    this.coopPassPending = false;
     this.maxSpeedMult = 1;
     this.leftScore = 0;
     this.rightScore = 0;
@@ -212,6 +214,7 @@ export default class GameEngine {
     ball.lurkBoosted = false;
     ball.trail = [];
     this.rallyHits = 0;
+    this.coopPassPending = false;
     const angle = Math.random() * 0.7 - 0.35;
     const direction = toRight ? 1 : -1;
     ball.vx = Math.cos(angle) * ball.speed * direction;
@@ -317,19 +320,39 @@ export default class GameEngine {
     }
 
     for (const paddle of this.paddles) {
-      const movingToward = (paddle.team === 'left' && ball.vx < 0) || (paddle.team === 'right' && ball.vx > 0);
+      const coopPassReceive = this.mode === 'coop' && paddle.id === 'front' &&
+        ball.vx > 0 && this.coopPassPending;
+      const movingToward = ((paddle.team === 'left' && ball.vx < 0) ||
+        (paddle.team === 'right' && ball.vx > 0) || coopPassReceive);
       if (!movingToward || ball.x + ball.radius < paddle.x || ball.x - ball.radius > paddle.x + paddle.width ||
           ball.y + ball.radius < paddle.y || ball.y - ball.radius > paddle.y + paddle.height) continue;
 
       this.rallyHits += 1;
       this.maxRally = Math.max(this.maxRally, this.rallyHits);
+      const incomingVx = ball.vx;
+      const incomingVy = ball.vy;
       ball.speed = getRallyBallSpeed(this.rallyHits, this.speedFactor());
+      if (coopPassReceive) {
+        ball.speed *= COOP_PASS_SPEED_MULTIPLIER;
+        this.coopPassPending = false;
+      }
       ball.lurkBoosted = Boolean(paddle.isLurk);
       if (paddle.isLurk) ball.speed *= LURK_SHOT_MULTIPLIER;
+      if (paddle.id === 'back') this.coopPassPending = true;
+      if (paddle.id === 'ai') this.coopPassPending = false;
       this.maxSpeedMult = Math.max(this.maxSpeedMult, ball.speed / BALL_BASE_SPEED);
-      const bounce = getPaddleBounce(ball, paddle);
-      ball.vx = bounce.vx;
-      ball.vy = bounce.vy;
+      if (coopPassReceive) {
+        const incomingMagnitude = Math.hypot(incomingVx, incomingVy);
+        if (incomingMagnitude > 0) {
+          const speedScale = ball.speed / incomingMagnitude;
+          ball.vx = incomingVx * speedScale;
+          ball.vy = incomingVy * speedScale;
+        }
+      } else {
+        const bounce = getPaddleBounce(ball, paddle);
+        ball.vx = bounce.vx;
+        ball.vy = bounce.vy;
+      }
       ball.x = paddle.team === 'left' ? paddle.x + paddle.width + ball.radius + 1 : paddle.x - ball.radius - 1;
       paddle.hitGlow = 1;
       this.events.push({ type: 'paddle', x: ball.x, y: ball.y, color: paddle.color, count: 14, rallyHits: this.rallyHits });

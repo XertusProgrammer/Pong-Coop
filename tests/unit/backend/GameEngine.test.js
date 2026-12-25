@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import GameEngine from '../../../backend/GameEngine.js';
-import { clampPaddleY, getPaddleBounce } from '../../../shared/game/physics.js';
-import { HUMAN_PADDLE_SPEED } from '../../../shared/game/constants.js';
+import { clampPaddleY, getPaddleBounce, getRallyBallSpeed } from '../../../shared/game/physics.js';
+import { COOP_PASS_SPEED_MULTIPLIER, HUMAN_PADDLE_SPEED } from '../../../shared/game/constants.js';
 
 const players = [
   { name: 'XERTUS', color: '#00f3ff', lurkSkin: true },
@@ -28,6 +28,33 @@ test('coop paddles retain the difficulty height and server-applied movement', ()
   game.tick(1 / 60);
   assert.ok(game.paddles[0].y < initialY);
   assert.equal(game.paddles[2].height, 128);
+});
+
+test('coop back-to-front pass boosts the front receive', () => {
+  const game = new GameEngine({ mode: 'coop', difficulty: 'normal', players, onFinish() {} });
+  const back = game.paddles.find((paddle) => paddle.id === 'back');
+  const front = game.paddles.find((paddle) => paddle.id === 'front');
+  game.serveDelayTimer = 0;
+
+  game.ball.x = 40;
+  game.ball.y = back.y + back.height / 2;
+  game.ball.speed = 430;
+  game.ball.vx = -430;
+  game.ball.vy = 0;
+  game.tick(1 / 60);
+  assert.equal(game.coopPassPending, true);
+  assert.ok(game.ball.vx > 0);
+
+  game.ball.x = 270;
+  game.ball.y = front.y + front.height / 2;
+  game.ball.vx = game.ball.speed;
+  game.ball.vy = 120;
+  game.tick(1 / 60);
+  assert.equal(game.coopPassPending, false);
+  assert.equal(game.ball.speed, getRallyBallSpeed(2, 108) * COOP_PASS_SPEED_MULTIPLIER);
+  assert.ok(game.ball.vx > 0);
+  assert.ok(game.ball.vy > 0);
+  assert.ok(Math.abs(game.ball.vy / game.ball.vx - 120 / getRallyBallSpeed(1, 108)) < 0.001);
 });
 
 test('human paddle moves at a controlled speed and stops immediately without input', () => {

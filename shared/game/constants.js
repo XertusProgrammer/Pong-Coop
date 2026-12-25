@@ -8,6 +8,7 @@ export const HUMAN_PADDLE_SPEED = 567;
 export const LURK_PADDLE_HEIGHT = 208;
 export const LURK_PADDLE_WIDTH = 18;
 export const LURK_SHOT_MULTIPLIER = 1.42;
+export const COOP_PASS_SPEED_MULTIPLIER = 1.25;
 export const LURK_BOSS_COLOR = '#dc143c';
 export const ROGER_PADDLE_HEIGHT = 121;
 export const ROGER_PADDLE_WIDTH = 24;

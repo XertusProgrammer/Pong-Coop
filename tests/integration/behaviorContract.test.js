@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HUMAN_PADDLE_SPEED } from '../../shared/game/constants.js';
+import { COOP_PASS_SPEED_MULTIPLIER, HUMAN_PADDLE_SPEED } from '../../shared/game/constants.js';
 import { getRallyBallSpeed } from '../../shared/game/physics.js';
 import { createEmptyStatsBucket } from '../../shared/game/matchStats.js';
 import { createLocalSimulation } from '../../frontend/js/game/localSimulation.js';
@@ -62,6 +62,49 @@ test('game behavior contract preserves local movement, collision, serving, stats
     assert.equal(matchConfig.rightScore, 1);
     assert.deepEqual(resetCalls, [[true, true]]);
     assert.equal(matchConfig.lastPointMessage, 'PUNTO PARA EQUIPO DERECHO');
+  });
+
+  await t.test('2v1 coop back-to-front pass boosts the front receive', () => {
+    const paddles = [
+      { id: 'left_p1', control: 'p1', team: 'left', x: 279, y: 230, width: 14, height: 100, vy: 0, hitGlow: 0, isLurk: false, color: '#00f3ff' },
+      { id: 'left_p2', control: 'p2', team: 'left', x: 24, y: 230, width: 14, height: 100, vy: 0, hitGlow: 0, isLurk: false, color: '#ff6a00' }
+    ];
+    const matchConfig = {
+      mode: '2p_coop', difficulty: 'normal', serveDelayTimer: 0, rallyHits: 0, maxRally: 0,
+      maxSpeedMult: 1, leftScore: 0, rightScore: 0, winScoreLeft: 5, winScoreRight: 5,
+      lastHitterControl: null, isBossMatch: false, coopPassPending: false
+    };
+    const ball = {
+      x: 40, y: 280, radius: 9, speed: 430, vx: -430, vy: 0,
+      lurkBoosted: false, trail: []
+    };
+    const simulation = createLocalSimulation({
+      getActivePaddles: () => paddles,
+      getKeysPressed: () => ({}),
+      getPointerControl: () => ({ leftActive: false, leftTargetY: 280, rightActive: false }),
+      getMatchConfig: () => matchConfig,
+      getBall: () => ball,
+      getSettings: () => ({ p1Name: 'JUGADOR 1', p1Color: '#00f3ff' }),
+      countHumanPlayersInMatch: () => 2,
+      getSpeedFactorForMatch: () => 108,
+      getProfileSoundForControl: () => 'default',
+      playWallSound() {}, playPaddleSound() {}, playScoreSound() {}, spawnParticles() {},
+      triggerShake() {}, finishMatch() {}, resetBall() {}
+    });
+
+    simulation.updateBallAndCollisions(1 / 60);
+    assert.equal(matchConfig.coopPassPending, true);
+    assert.ok(ball.vx > 0);
+
+    ball.x = 270;
+    ball.vx = ball.speed;
+    ball.vy = 120;
+    simulation.updateBallAndCollisions(1 / 60);
+    assert.equal(matchConfig.coopPassPending, false);
+    assert.equal(ball.speed, getRallyBallSpeed(2, 108) * COOP_PASS_SPEED_MULTIPLIER);
+    assert.ok(ball.vx > 0);
+    assert.ok(ball.vy > 0);
+    assert.ok(Math.abs(ball.vy / ball.vx - 120 / getRallyBallSpeed(1, 108)) < 0.001);
   });
 
   await t.test('online cooperative wins retain per-player counters and unlock progression', () => {
