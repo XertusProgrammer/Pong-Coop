@@ -1,10 +1,10 @@
 import { initializeNetwork } from './network.js';
 import { configureAudio, ensureAudioContext, playTone, playPaddleSound, playWallSound, playScoreSound, playVictoryFanfare, playButtonSound } from './audio.js';
 import { LOGICAL_WIDTH, LOGICAL_HEIGHT, BALL_BASE_SPEED, LURK_PADDLE_HEIGHT, LURK_PADDLE_WIDTH, LURK_SHOT_MULTIPLIER, LURK_BOSS_COLOR, ROGER_PADDLE_HEIGHT, ROGER_PADDLE_WIDTH, ROGER_BOSS_COLOR, ROGY_COMPANION_COLOR, ROGY_PADDLE_HEIGHT, ROGY_PADDLE_WIDTH, MAX_ROGERS_PER_TEAM, AI_FIXED_COLOR, HUMAN_PADDLE_SIZES, AI_PROFILES, ROGY_SPEED_PROFILES } from '../../shared/game/constants.js';
-import { loadServerData, saveServerData } from './state.js';
+import { loadServerData, requestFriendCode, saveServerData } from './state.js';
 import { requireAuthentication, logout } from './authScreen.js';
 import { createGameDataPersistence } from './gameDataPersistence.js';
-import { FRIEND_CODE_PATTERN, generateFriendCode, normalizeFriendCode } from '../../shared/friendCodes.js';
+import { FRIEND_CODE_PATTERN } from '../../shared/friendCodes.js';
 import { applyMatchStats, resolveLocalMatchFinish } from './game/matchStats.js';
 import { createNetworkMatch } from './game/networkMatch.js';
 import {
@@ -25,11 +25,13 @@ import { spawnParticles as spawnEffectParticles, triggerShake as triggerEffectSh
 import { createEmptyStatsBucket } from '../../shared/game/matchStats.js';
 import {
   addPlayerGold as addGoldToProfile,
+  ensureUniqueFriendCodes as normalizeUniqueFriendCodes,
   ensurePlayerProfile as ensureProfile,
   enforceProfileOwnership,
   hasPlayerDefeatedLurk as profileHasDefeatedLurk,
   hasPlayerDefeatedRoger as profileHasDefeatedRoger,
-  isDifficultyUnlocked as isProfileDifficultyUnlocked
+  isDifficultyUnlocked as isProfileDifficultyUnlocked,
+  normalizeArenaBorderColor as normalizeProfileArenaBorderColor
 } from './profiles/profileRules.js';
 
 'use strict';
@@ -477,45 +479,23 @@ const arenaBorderOptions = [
 ];
 
 function normalizeArenaBorderColor(color) {
-  return arenaBorderOptions.find((option) => option.unlocked && option.color === color)?.color
-    || arenaBorderOptions[0].color;
+  return normalizeProfileArenaBorderColor(color, arenaBorderOptions);
 }
 
 function ensureUniqueFriendCodes(profiles) {
-  const usedCodes = new Set();
-  let changed = false;
-  Object.entries(profiles || {}).forEach(([name, profile]) => {
-    if (!profile || typeof profile !== 'object') return;
-    const friendCode = normalizeFriendCode(profile.friendCode);
-    if (!profile.friendCodeIssued || !FRIEND_CODE_PATTERN.test(friendCode) || usedCodes.has(friendCode)) {
-      profile.friendCode = generateFriendCode(usedCodes, (size) => {
-        const bytes = new Uint8Array(size);
-        window.crypto.getRandomValues(bytes);
-        return bytes;
-      });
-      profile.friendCodeIssued = true;
-      changed = true;
-    } else if (profile.friendCode !== friendCode) {
-      profile.friendCode = friendCode;
-      changed = true;
-    }
-    usedCodes.add(profile.friendCode);
+  const result = normalizeUniqueFriendCodes(profiles, (size) => {
+    const bytes = new Uint8Array(size);
+    window.crypto.getRandomValues(bytes);
+    return bytes;
   });
-  return changed;
-}
-
-async function requestFriendCode(playerName) {
-  const response = await fetch('/api/friend-code', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ profileName: playerName })
-  });
-  if (!response.ok) throw new Error(`POST /api/friend-code: ${response.status}`);
-  const result = await response.json();
-  if (!result || !FRIEND_CODE_PATTERN.test(result.friendCode || '')) {
-    throw new Error('El servidor devolvió un código de amigo no válido.');
+  if (result.changed) {
+    Object.entries(result.profiles).forEach(([name, profile]) => {
+      if (!profiles[name] || typeof profiles[name] !== 'object') return;
+      profiles[name].friendCode = profile.friendCode;
+      profiles[name].friendCodeIssued = profile.friendCodeIssued;
+    });
   }
-  return result.friendCode;
+  return result.changed;
 }
 
 /* ------------------------------------------------------------------------

@@ -3,9 +3,37 @@ import assert from 'node:assert/strict';
 import {
   addPlayerGold,
   ensurePlayerProfile,
+  ensureUniqueFriendCodes,
   enforceProfileOwnership,
-  isDifficultyUnlocked
+  isDifficultyUnlocked,
+  normalizeArenaBorderColor
 } from '../../../frontend/js/profiles/profileRules.js';
+
+test('profile helpers normalize arena borders and friend codes without mutating input', () => {
+  const options = [
+    { color: '#00f3ff', unlocked: true },
+    { color: '#ff0000', unlocked: false }
+  ];
+  assert.equal(normalizeArenaBorderColor('#ff0000', options), '#00f3ff');
+  assert.equal(normalizeArenaBorderColor('#00f3ff', options), '#00f3ff');
+
+  const profiles = {
+    ALPHA: { friendCode: 'PONG-AAAA-AAAA', friendCodeIssued: true },
+    BETA: { friendCode: '', friendCodeIssued: false },
+    GAMMA: { friendCode: ' pong-wxyz-2345 ', friendCodeIssued: true }
+  };
+  const originalBeta = profiles.BETA;
+  const bytes = new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7]);
+  const result = ensureUniqueFriendCodes(profiles, () => bytes);
+
+  assert.equal(result.changed, true);
+  assert.equal(result.profiles.BETA.friendCode, 'PONG-ABCD-EFGH');
+  assert.equal(result.profiles.BETA.friendCodeIssued, true);
+  assert.equal(result.profiles.GAMMA.friendCode, 'PONG-WXYZ-2345');
+  assert.equal(profiles.BETA, originalBeta);
+  assert.equal(profiles.BETA.friendCode, '');
+  assert.equal(profiles.GAMMA.friendCode, ' pong-wxyz-2345 ');
+});
 
 test('new profiles receive default progression, balance and mode statistics', () => {
   const statsDB = {};

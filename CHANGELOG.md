@@ -2,6 +2,10 @@
 
 ## 2026-12-25
 
+- Se trasladó a `profileRules.js` la normalización del borde de arena y la generación pura de códigos de amigo únicos, dejando en `main.js` los adaptadores que aplican cambios al estado y usan la criptografía del navegador. La petición HTTP de código de amigo ahora está en `state.js`. Verificación: build correcto, `npm test` con 117 pruebas aprobadas y `npm run test:architecture` con 3 pruebas aprobadas.
+
+## 2026-12-25
+
 - Se añadió a las instrucciones del workspace la regla de actualizar y ejecutar `build` al crear, mover o renombrar módulos JavaScript del frontend. Se eliminó el IIFE redundante de `frontend/js/main.js` manteniendo el orden y el momento de inicialización. Verificación: `npm run build`, `npm test` (115 pruebas), `npm run test:architecture` (3 pruebas) y `git diff --check` aprobados.
 
 ## 2026-12-25

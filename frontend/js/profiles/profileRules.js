@@ -4,7 +4,39 @@ import {
   ROGER_BOSS_COLOR,
   ROGY_COMPANION_COLOR
 } from '../../../shared/game/constants.js';
+import { FRIEND_CODE_PATTERN, generateFriendCode, normalizeFriendCode } from '../../../shared/friendCodes.js';
 import { createEmptyStatsBucket } from '../../../shared/game/matchStats.js';
+
+export function normalizeArenaBorderColor(color, options) {
+  return options.find((option) => option.unlocked && option.color === color)?.color
+    || options[0].color;
+}
+
+export function ensureUniqueFriendCodes(profiles, getRandomBytes) {
+  const normalizedProfiles = { ...(profiles || {}) };
+  const usedCodes = new Set();
+  let changed = false;
+
+  Object.entries(profiles || {}).forEach(([name, profile]) => {
+    if (!profile || typeof profile !== 'object') return;
+
+    const friendCode = normalizeFriendCode(profile.friendCode);
+    if (!profile.friendCodeIssued || !FRIEND_CODE_PATTERN.test(friendCode) || usedCodes.has(friendCode)) {
+      normalizedProfiles[name] = {
+        ...profile,
+        friendCode: generateFriendCode(usedCodes, getRandomBytes),
+        friendCodeIssued: true
+      };
+      changed = true;
+    } else if (profile.friendCode !== friendCode) {
+      normalizedProfiles[name] = { ...profile, friendCode };
+      changed = true;
+    }
+    usedCodes.add(normalizedProfiles[name].friendCode);
+  });
+
+  return { profiles: normalizedProfiles, changed };
+}
 
 export function isRestrictedBossColor(hex) {
   const lower = (hex || '').toLowerCase();
