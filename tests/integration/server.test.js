@@ -1,7 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs/promises';
 import { startIsolatedServer } from '../support/isolatedServer.js';
+
+async function register(baseUrl, username = 'integration_user') {
+  const response = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password: 'password-123' })
+  });
+  assert.equal(response.status, 201);
+  return response.headers.get('set-cookie').split(';', 1)[0];
+}
 
 test('HTTP server serves the frontend and validates isolated data API requests', async () => {
   const server = await startIsolatedServer();
@@ -15,12 +24,21 @@ test('HTTP server serves the frontend and validates isolated data API requests',
     assert.equal(sharedConstants.status, 200);
     assert.match(sharedConstants.headers.get('cache-control'), /no-store/);
 
-    const initialData = await fetch(`${server.baseUrl}/api/datos`);
+    const cookie = await register(server.baseUrl);
+    const authenticated = (url, options = {}) => fetch(url, {
+      ...options,
+      headers: { ...options.headers, cookie }
+    });
+
+    const unauthenticatedData = await fetch(`${server.baseUrl}/api/datos`);
+    assert.equal(unauthenticatedData.status, 401);
+
+    const initialData = await authenticated(`${server.baseUrl}/api/datos`);
     assert.equal(initialData.status, 200);
     assert.match(initialData.headers.get('cache-control'), /no-store/);
     assert.deepEqual(await initialData.json(), {});
 
-    const invalidData = await fetch(`${server.baseUrl}/api/datos`, {
+    const invalidData = await authenticated(`${server.baseUrl}/api/datos`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ settings: {} })
@@ -31,7 +49,7 @@ test('HTTP server serves the frontend and validates isolated data API requests',
       { settings: [], statsDB: {} },
       { settings: {}, statsDB: [] }
     ]) {
-      const invalidShape = await fetch(`${server.baseUrl}/api/datos`, {
+      const invalidShape = await authenticated(`${server.baseUrl}/api/datos`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(invalidPayload)
@@ -39,7 +57,7 @@ test('HTTP server serves the frontend and validates isolated data API requests',
       assert.equal(invalidShape.status, 400);
     }
 
-    const malformedJson = await fetch(`${server.baseUrl}/api/datos`, {
+    const malformedJson = await authenticated(`${server.baseUrl}/api/datos`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: '{"settings":'
@@ -53,7 +71,7 @@ test('HTTP server serves the frontend and validates isolated data API requests',
         MONST: { name: 'MONST', gold: 21, friendCode: 'PONG-AAAA-AAAA' }
       }
     };
-    const saved = await fetch(`${server.baseUrl}/api/datos`, {
+    const saved = await authenticated(`${server.baseUrl}/api/datos`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -61,7 +79,7 @@ test('HTTP server serves the frontend and validates isolated data API requests',
     assert.equal(saved.status, 200);
     assert.deepEqual(await saved.json(), { ok: true });
 
-    const reloaded = await fetch(`${server.baseUrl}/api/datos`);
+    const reloaded = await authenticated(`${server.baseUrl}/api/datos`);
     assert.equal(reloaded.status, 200);
     const stored = await reloaded.json();
     assert.deepEqual(stored.settings, payload.settings);
@@ -72,7 +90,7 @@ test('HTTP server serves the frontend and validates isolated data API requests',
     assert.notEqual(xertusCode, monstCode);
     assert.equal(stored.statsDB.XERTUS.friendCodeIssued, true);
 
-    const issued = await fetch(`${server.baseUrl}/api/friend-code`, {
+    const issued = await authenticated(`${server.baseUrl}/api/friend-code`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profileName: 'xertus' })
@@ -80,39 +98,16 @@ test('HTTP server serves the frontend and validates isolated data API requests',
     assert.equal(issued.status, 200);
     assert.deepEqual(await issued.json(), { ok: true, friendCode: xertusCode });
 
-    const missingFriendCode = await fetch(`${server.baseUrl}/api/friend-code`, {
+    const missingFriendCode = await authenticated(`${server.baseUrl}/api/friend-code`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profileName: 'MISSING' })
     });
     assert.equal(missingFriendCode.status, 404);
 
-    const unsupportedMethod = await fetch(`${server.baseUrl}/api/datos`, { method: 'DELETE' });
+    const unsupportedMethod = await authenticated(`${server.baseUrl}/api/datos`, { method: 'DELETE' });
     assert.equal(unsupportedMethod.status, 405);
     assert.equal(unsupportedMethod.headers.get('allow'), 'GET, POST');
-  } finally {
-    await server.stop();
-  }
-});
-
-test('HTTP server reports persistence failures without returning a successful save', async () => {
-  const server = await startIsolatedServer({ settings: {}, statsDB: {} });
-
-  try {
-    await fs.rm(server.dataFile);
-    await fs.mkdir(server.dataFile);
-
-    const response = await fetch(`${server.baseUrl}/api/datos`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ settings: {}, statsDB: {} })
-    });
-
-    assert.equal(response.status, 500);
-    assert.deepEqual(await response.json(), {
-      ok: false,
-      error: 'Error interno del servidor.'
-    });
   } finally {
     await server.stop();
   }
@@ -124,12 +119,92 @@ test('HTTP API rejects unsupported routes and malformed content types', async ()
     const missing = await fetch(`${server.baseUrl}/api/does-not-exist`);
     assert.equal(missing.status, 404);
 
+    const cookie = await register(server.baseUrl, 'integration_content_user');
     const wrongContentType = await fetch(`${server.baseUrl}/api/datos`, {
       method: 'POST',
-      headers: { 'Content-Type': 'text/plain' },
+      headers: { 'Content-Type': 'text/plain', cookie },
       body: JSON.stringify({ settings: {}, statsDB: {} })
     });
     assert.equal(wrongContentType.status, 400);
+  } finally {
+    await server.stop();
+  }
+});
+
+test('accounts isolate player data and logout invalidates the session', async () => {
+  const server = await startIsolatedServer();
+  try {
+    const first = await register(server.baseUrl, 'integration_first');
+    const second = await register(server.baseUrl, 'integration_second');
+
+    const saveFirst = await fetch(`${server.baseUrl}/api/datos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', cookie: first },
+      body: JSON.stringify({ settings: { volume: 17 }, statsDB: { FIRST: { name: 'FIRST' } } })
+    });
+    assert.equal(saveFirst.status, 200);
+
+    const secondData = await fetch(`${server.baseUrl}/api/datos`, { headers: { cookie: second } });
+    assert.equal(secondData.status, 200);
+    assert.deepEqual(await secondData.json(), {});
+
+    const login = await fetch(`${server.baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'integration_first', password: 'password-123' })
+    });
+    assert.equal(login.status, 200);
+    const loggedInCookie = login.headers.get('set-cookie').split(';', 1)[0];
+
+    const me = await fetch(`${server.baseUrl}/api/auth/me`, { headers: { cookie: loggedInCookie } });
+    assert.equal(me.status, 200);
+    assert.deepEqual((await me.json()).user, { username: 'integration_first' });
+
+    const badLogin = await fetch(`${server.baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'integration_first', password: 'wrong-password' })
+    });
+    assert.equal(badLogin.status, 401);
+
+    const logout = await fetch(`${server.baseUrl}/api/auth/logout`, {
+      method: 'POST',
+      headers: { cookie: loggedInCookie }
+    });
+    assert.equal(logout.status, 200);
+
+    const expiredSession = await fetch(`${server.baseUrl}/api/auth/me`, { headers: { cookie: loggedInCookie } });
+    assert.equal(expiredSession.status, 401);
+  } finally {
+    await server.stop();
+  }
+});
+
+test('HTTP auth and payload boundaries reject duplicates and oversized bodies', async () => {
+  const server = await startIsolatedServer();
+  try {
+    await register(server.baseUrl, 'integration_boundary');
+    const duplicate = await fetch(`${server.baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'integration_boundary', password: 'password-123' })
+    });
+    assert.equal(duplicate.status, 409);
+
+    const invalidUsername = await fetch(`${server.baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'invalid user', password: 'password-123' })
+    });
+    assert.equal(invalidUsername.status, 400);
+
+    const cookie = await register(server.baseUrl, 'integration_oversized');
+    const oversized = await fetch(`${server.baseUrl}/api/datos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', cookie },
+      body: JSON.stringify({ settings: { padding: 'x'.repeat(6 * 1024 * 1024) }, statsDB: {} })
+    });
+    assert.equal(oversized.status, 413);
   } finally {
     await server.stop();
   }

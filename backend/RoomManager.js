@@ -127,6 +127,7 @@ export default class RoomManager {
   async createRoom(socket, payload = {}) {
     if (this.playerRooms.has(socket.id) || this.pendingSockets.has(socket.id)) return this.fail(socket, 'Ya estás en una sala.');
     if (!payload || typeof payload !== 'object' || !['1v1', 'coop', 'custom'].includes(payload.mode)) return this.fail(socket, 'Selecciona un modo multijugador válido.');
+    if (!this.authenticatedUser(socket)) return this.fail(socket, 'Inicia sesión para crear una sala.');
     const customMatch = payload.mode === 'custom' ? normalizeCustomMatch(payload.customMatch) : null;
     if (payload.mode === 'custom' && !customMatch) {
       return this.fail(socket, 'Configura los dos jugadores en el modo personalizado o activa el modo espectador.');
@@ -168,6 +169,7 @@ export default class RoomManager {
     const code = typeof payload?.code === 'string' ? payload.code.trim().toUpperCase() : '';
     const room = this.rooms.get(code);
     if (!room || room.started || room.players.length >= 2) return this.fail(socket, 'La sala no existe o ya está completa.');
+    if (!this.authenticatedUser(socket)) return this.fail(socket, 'Inicia sesión para unirte a una sala.');
     this.pendingSockets.add(socket.id);
     try {
       const resolved = await this.resolveProfile(socket, payload?.profileName);
@@ -292,14 +294,16 @@ export default class RoomManager {
   }
 
   async finishRoom(room, result) {
-    if (room.closed) return;
+    if (room.closed || room.finishing) return;
+    room.finishing = true;
     if (room.timer) clearInterval(room.timer);
     room.timer = null;
-    if (room.debugUsed) {
-      this.io.to(room.code).emit('game-over', { ...result, debug: true });
-      return;
-    }
     try {
+      if (room.debugUsed) {
+        this.io.to(room.code).emit('game-over', { ...result, debug: true });
+        room.closed = true;
+        return;
+      }
       if (this.dataStore) {
         const updatedData = await this.dataStore.update((data) => {
           const runtime = normalizeDataForRuntime(data);
@@ -309,6 +313,7 @@ export default class RoomManager {
           return normalizeDataForStorage(runtime);
         });
         this.io.to(room.code).emit('game-over', { ...result, data: normalizeDataForRuntime(updatedData) });
+        room.closed = true;
         return;
       }
       for (let index = 0; index < room.players.length; index++) {
@@ -319,10 +324,13 @@ export default class RoomManager {
         this.accountStore.writePlayerData(player.userId, normalizeDataForStorage(runtime));
         this.io.to(player.socketId).emit('game-over', { ...result, data: runtime });
       }
+      room.closed = true;
     } catch (error) {
       console.error(`No se pudieron guardar las estadísticas de la sala ${room.code}.`, error);
       this.io.to(room.code).emit('room-error', { message: 'La partida terminó, pero no se pudieron guardar las estadísticas.' });
       this.io.to(room.code).emit('game-over', result);
+    } finally {
+      room.finishing = false;
     }
   }
 

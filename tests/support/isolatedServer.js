@@ -59,7 +59,7 @@ export async function startIsolatedServer(initialData) {
 
   try {
     const port = await waitForServerPort(child);
-    return { baseUrl: `http://127.0.0.1:${port}`, dataFile, stop };
+    return { baseUrl: `http://127.0.0.1:${port}`, stop };
   } catch (error) {
     await stop();
     throw error;

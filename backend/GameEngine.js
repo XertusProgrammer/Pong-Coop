@@ -291,6 +291,7 @@ export default class GameEngine {
   }
 
   tick(dt = 1 / 60) {
+    if (!Number.isFinite(dt) || dt < 0) return this.snapshot();
     if (this.ended) return this.snapshot();
     this.events = [];
     this.paddles.forEach((paddle) => {

@@ -61,3 +61,72 @@ test('rapid leave and stale input cleanup remain consistent', () => {
   assert.equal(manager.rooms.has(room.code), false);
   assert.equal(manager.playerRooms.has(socket.id), false);
 });
+
+test('failed finish can be retried without duplicate concurrent persistence', async () => {
+  const emitted = [];
+  let attempts = 0;
+  const accountStore = {
+    getUserBySession() { return { id: 'u1' }; },
+    readPlayerData() { return { settings: {}, statsDB: { ALFA: { name: 'ALFA', modes: {} } } }; },
+    writePlayerData() {
+      attempts += 1;
+      if (attempts === 1) throw new Error('temporary disk failure');
+    }
+  };
+  const manager = new RoomManager({
+    to: () => ({ emit: (name, payload) => emitted.push({ name, payload }) })
+  }, accountStore);
+  const room = {
+    code: 'ABC123',
+    mode: '1v1',
+    difficulty: 'easy',
+    players: [
+      { socketId: 'first', userId: 'u1', profile: { name: 'ALFA' } },
+      { socketId: 'second', userId: 'u2', profile: { name: 'ALFA' } }
+    ],
+    timer: null,
+    closed: false
+  };
+  const result = { winner: 'left', leftScore: 5, rightScore: 2, maxRally: 4 };
+  const originalConsoleError = console.error;
+  console.error = () => {};
+  try {
+    await manager.finishRoom(room, result);
+  } finally {
+    console.error = originalConsoleError;
+  }
+
+  assert.equal(room.closed, false);
+  assert.equal(emitted.filter((message) => message.name === 'room-error').length, 1);
+
+  await manager.finishRoom(room, result);
+  assert.equal(attempts, 3);
+  assert.equal(room.closed, true);
+});
+
+test('full rooms reject a third authenticated participant', async () => {
+  const accountStore = {
+    getUserBySession(token) { return token ? { id: token } : null; },
+    readPlayerData(userId) {
+      return { settings: {}, statsDB: { [userId.toUpperCase()]: { name: userId.toUpperCase(), color: '#00f3ff' } } };
+    }
+  };
+  const emitted = [];
+  const manager = new RoomManager({
+    to: (room) => ({ emit: (name, payload) => emitted.push({ room, name, payload }) })
+  }, accountStore);
+  const first = createSocket('first');
+  first.handshake = { headers: { cookie: 'pong_session=alfa' } };
+  const second = createSocket('second');
+  second.handshake = { headers: { cookie: 'pong_session=beta' } };
+  const third = createSocket('third');
+  third.handshake = { headers: { cookie: 'pong_session=gamma' } };
+
+  await manager.createRoom(first, { mode: '1v1', profileName: 'ALFA' });
+  const code = first.emitted.find((message) => message.name === 'room-created').payload.code;
+  await manager.joinRoom(second, { code, profileName: 'BETA' });
+  await manager.joinRoom(third, { code, profileName: 'GAMMA' });
+
+  assert.equal(manager.rooms.get(code).players.length, 2);
+  assert.equal(third.emitted.at(-1).name, 'room-error');
+});

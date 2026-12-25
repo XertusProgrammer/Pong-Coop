@@ -41,9 +41,12 @@ app.use(express.static(frontendDir, {
 }));
 app.use((error, request, response, next) => {
   if (response.headersSent) return next(error);
-  const status = error instanceof SyntaxError && 'body' in error ? 400 : 500;
+  const status = error instanceof SyntaxError && 'body' in error ? 400 : (error.status || 500);
   console.error('Error HTTP:', error);
-  response.status(status).json({ ok: false, error: status === 400 ? 'JSON no válido.' : 'Error interno del servidor.' });
+  response.status(status).json({
+    ok: false,
+    error: status === 400 ? 'JSON no válido.' : status === 413 ? 'La solicitud es demasiado grande.' : 'Error interno del servidor.'
+  });
 });
 
 io.on('connection', (socket) => roomManager.attach(socket));

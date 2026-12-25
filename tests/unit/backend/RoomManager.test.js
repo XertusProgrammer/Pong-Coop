@@ -32,6 +32,34 @@ function createHarness() {
   return { manager: new RoomManager(io, store), data, roomMessages, store };
 }
 
+test('room profiles cannot be resolved from another account', async () => {
+  const accountStore = {
+    getUserBySession(token) {
+      if (token === 'host-session') return { id: 'host-user' };
+      if (token === 'join-session') return { id: 'join-user' };
+      return null;
+    },
+    readPlayerData(userId) {
+      if (userId === 'host-user') return { settings: {}, statsDB: { HOSTONLY: { name: 'HOSTONLY', color: '#00f3ff' } } };
+      if (userId === 'join-user') return { settings: {}, statsDB: { JOINONLY: { name: 'JOINONLY', color: '#ff6a00' } } };
+      return null;
+    }
+  };
+  const roomMessages = [];
+  const manager = new RoomManager({ to: () => ({ emit: () => {} }) }, accountStore);
+  const host = createSocket('host');
+  host.handshake = { headers: { cookie: 'pong_session=host-session' } };
+  const join = createSocket('join');
+  join.handshake = { headers: { cookie: 'pong_session=join-session' } };
+
+  await manager.createRoom(host, { mode: '1v1', profileName: 'HOSTONLY' });
+  const code = host.received.find((message) => message.name === 'room-created')?.payload.code;
+  assert.ok(code);
+  await manager.joinRoom(join, { code, profileName: 'HOSTONLY' });
+  assert.equal(join.received.at(-1).name, 'room-error');
+  assert.equal(manager.rooms.get(code).players.length, 1);
+});
+
 test('pairs saved profiles and starts only after both clients are ready', async () => {
   const roomMessages = [];
   const io = { to: (room) => ({ emit: (name, payload) => roomMessages.push({ room, name, payload }) }) };

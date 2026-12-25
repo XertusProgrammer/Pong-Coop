@@ -134,6 +134,44 @@ export function settingsToRuntime(settings) {
 export function settingsToStorage(settings) {
   const source = cleanObject(settings);
   if (source.activePlayers) {
+    if (Object.prototype.hasOwnProperty.call(source, 'p1Name') ||
+        Object.prototype.hasOwnProperty.call(source, 'p1Color')) {
+      return {
+        ...source,
+        activePlayers: {
+          left: {
+            profile: typeof source.p1Name === 'string' ? source.p1Name : 'JUGADOR 1',
+            color: typeof source.p1Color === 'string' ? source.p1Color : '#00f3ff',
+            lurkSkin: Boolean(source.p1LurkSkin),
+            rogerSkin: Boolean(source.p1RogerSkin)
+          },
+          right: {
+            profile: typeof source.p2Name === 'string' ? source.p2Name : 'JUGADOR 2',
+            color: typeof source.p2Color === 'string' ? source.p2Color : '#39ff14',
+            lurkSkin: Boolean(source.p2LurkSkin),
+            rogerSkin: Boolean(source.p2RogerSkin)
+          }
+        },
+        arena: {
+          theme: typeof source.arenaTheme === 'string' ? source.arenaTheme : cleanObject(source.arena).theme || 'neon',
+          borderColor: typeof source.arenaBorderColor === 'string'
+            ? source.arenaBorderColor
+            : cleanObject(source.arena).borderColor || '#00f3ff'
+        },
+        ball: {
+          style: typeof source.ballStyle === 'string' ? source.ballStyle : cleanObject(source.ball).style || 'simple',
+          color: typeof source.ballColor === 'string' ? source.ballColor : cleanObject(source.ball).color || '#ffffff',
+          trailColor: typeof source.trailColor === 'string'
+            ? source.trailColor
+            : cleanObject(source.ball).trailColor || '#00f3ff'
+        },
+        audio: {
+          muted: Boolean(source.muted),
+          volume: typeof source.volume === 'number' ? source.volume : cleanObject(source.audio).volume ?? 100
+        },
+        schemaVersion: DATA_SCHEMA_VERSION
+      };
+    }
     return { ...source, schemaVersion: DATA_SCHEMA_VERSION };
   }
   if (!Object.prototype.hasOwnProperty.call(source, 'p1Name') &&

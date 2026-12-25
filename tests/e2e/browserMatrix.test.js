@@ -23,12 +23,52 @@ test('browser matrix smoke and responsive shell', async (t) => {
       try {
         const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
         const page = await context.newPage();
+        const pageErrors = [];
+        page.on('pageerror', (error) => pageErrors.push(error.message));
         await page.goto(server.baseUrl, { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('#authOverlay:not(.hidden)');
+        await page.click('#authRegisterTab');
+        await page.fill('#authUsername', `browser_${name}`);
+        await page.fill('#authPassword', 'browser-password');
+        await page.click('#authSubmit');
         await page.waitForSelector('#menuOverlay:not(.hidden)');
         assert.match(await page.title(), /Pong|PONG|Arcade/i);
 
-        await page.keyboard.press('Tab');
-        const keyboardFocusable = await page.evaluate(() => document.activeElement !== document.body);
+        await page.waitForFunction(() => {
+          const start = document.querySelector('#btnStartGame');
+          return start && !start.disabled;
+        }, null, { timeout: 60000 });
+        await page.locator('#btnStartGame').click();
+        await page.waitForFunction(() => !document.querySelector('#btnPause').disabled, null, { timeout: 60000 });
+        await page.locator('#btnPause').click();
+        await page.locator('#pauseOverlay').waitFor({ state: 'visible' });
+        await page.locator('#btnResume').click();
+        await page.locator('#pauseOverlay').waitFor({ state: 'hidden' });
+        await page.locator('#btnMenu').click();
+        await page.locator('#menuOverlay').waitFor({ state: 'visible' });
+
+        await page.locator('[data-mode="2p"]').click();
+        assert.equal(await page.locator('#mainDifficultySection').evaluate((element) =>
+          element.classList.contains('is-collapsed')), true);
+        await page.locator('[data-mode="1p"]').click();
+        await page.locator('#btnMultiplayerLobby').click();
+        await page.locator('#multiplayerHomeScreen').waitFor({ state: 'visible' });
+
+        let keyboardFocusable = false;
+        if (name === 'webkit') {
+          keyboardFocusable = await page.evaluate(() => {
+            const control = [...document.querySelectorAll('button, input, [tabindex]')]
+              .find((element) => element.tabIndex >= 0);
+            if (!control) return false;
+            control.focus();
+            return document.activeElement === control;
+          });
+        } else {
+          for (let attempt = 0; attempt < 5 && !keyboardFocusable; attempt += 1) {
+            await page.keyboard.press('Tab');
+            keyboardFocusable = await page.evaluate(() => document.activeElement !== document.body);
+          }
+        }
         assert.equal(keyboardFocusable, true);
 
         const unnamedButtons = await page.locator('button:visible').evaluateAll((buttons) =>
@@ -44,6 +84,7 @@ test('browser matrix smoke and responsive shell', async (t) => {
         }));
         assert.ok(layout.width <= layout.viewport + 2, 'no debe aparecer desbordamiento horizontal');
         assert.equal(layout.menuVisible, true);
+        assert.deepEqual(pageErrors, [], 'la página no debe producir excepciones JavaScript');
         await context.close();
       } finally {
         await browser.close();

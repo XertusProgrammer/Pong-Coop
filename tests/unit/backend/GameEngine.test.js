@@ -210,3 +210,51 @@ test('paddle bounce aims toward the opposite half at its extreme contact points'
   assert.ok(Math.abs(Math.hypot(upper.vx, upper.vy) - 430) < 1e-10);
   assert.ok(Math.abs(Math.hypot(lower.vx, lower.vy) - 430) < 1e-10);
 });
+
+test('non-finite and extreme ticks cannot corrupt paddle or ball state', () => {
+  const game = new GameEngine({ mode: '1v1', difficulty: 'normal', players, onFinish() {} });
+  const paddleSnapshot = { ...game.paddles[0] };
+  const ballSnapshot = { ...game.ball };
+
+  game.setInput(0, { direction: 1, y: null });
+  game.tick(Number.NaN);
+  game.tick(Number.POSITIVE_INFINITY);
+
+  assert.ok(Number.isFinite(game.paddles[0].y));
+  assert.ok(Number.isFinite(game.ball.x));
+  assert.ok(Number.isFinite(game.ball.y));
+  assert.deepEqual(
+    { x: game.paddles[0].x, y: game.paddles[0].y },
+    { x: paddleSnapshot.x, y: paddleSnapshot.y }
+  );
+  assert.deepEqual(
+    { x: game.ball.x, y: game.ball.y },
+    { x: ballSnapshot.x, y: ballSnapshot.y }
+  );
+});
+
+test('finish remains single-shot when goals are detected repeatedly', () => {
+  let finishCount = 0;
+  let result;
+  const game = new GameEngine({
+    mode: '1v1',
+    difficulty: 'normal',
+    players,
+    onFinish(value) {
+      finishCount += 1;
+      result = value;
+    }
+  });
+  game.serveDelayTimer = 0;
+  game.leftScore = 4;
+  game.ball.x = 1010;
+  game.ball.vx = 430;
+
+  game.tick(1 / 60);
+  const endedSnapshot = game.snapshot();
+  game.tick(1 / 60);
+
+  assert.equal(finishCount, 1);
+  assert.equal(result.winner, 'left');
+  assert.deepEqual(game.snapshot(), endedSnapshot);
+});

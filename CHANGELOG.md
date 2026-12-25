@@ -2,6 +2,22 @@
 
 ## 2026-12-25
 
+- Se amplió la cobertura de integración y resiliencia: se añadieron pruebas con clientes Socket.IO reales, autorización de salas sin sesión, límites HTTP de autenticación y payloads, finalización concurrente idempotente y reintento tras fallos de persistencia. Los clientes reales usan contextos/cuentas independientes, se verifican perfiles de otras cuentas y salas llenas, y se cubre reconexión básica del transporte. Se añadieron flujos E2E enfocados y la matriz de navegadores ejecuta selección de modo y entrada al lobby además de inicio, pausa y retorno al menú. La suite completa se ejecuta en serie para evitar saturación de servidores y navegadores entre archivos. Verificación: `npm test` completo aprobado con 101 pruebas y `npm run build` correcto.
+
+## 2026-12-25
+
+- Se reforzó la batería de pruebas: se añadieron comprobaciones de aislamiento y cierre de sesión HTTP, casos límite de ticks y finalización repetida del motor, y verificaciones de errores JavaScript en la matriz de navegadores. Los flujos E2E sensibles a timing fueron estabilizados con esperas más amplias y criterios de movimiento menos rígidos. Verificación: `npm test` completo aprobado con 89 pruebas.
+
+## 2026-12-25
+
+- Se corrigió la sincronización del esquema de ajustes: cuando se guardan datos con formato de ejecución que incluye tanto campos directos como bloques anidados, el almacenamiento servidor conserva ahora los nombres, colores y opciones actuales en ambos formatos. Verificación: build correcto; 59 pruebas unitarias, 7 integraciones, 2 arquitectónicas y 14 flujos individuales de navegador aprobados en la ejecución reproducida.
+
+## 2026-12-25
+
+- Se actualizó la cobertura automatizada para el nuevo modelo de cuentas: las pruebas HTTP y de navegador autenticadas usan usuarios SQLite, se añadió cobertura de registro, contraseñas, sesiones y aislamiento de datos, y se corrigió el servidor aislado de pruebas. Verificación: build, 58 pruebas unitarias, 7 integraciones, 2 arquitectónicas y la matriz Chromium/Firefox/WebKit aprobadas; quedó pendiente aislar un fallo de sincronización del servidor en una prueba de ajustes/perfiles.
+
+## 2026-12-25
+
 - Se corrigió el modelo de acceso: registro e inicio de sesión usan nombre de usuario y contraseña; el ID `PONG-XXXX-XXXX` queda como identificador interno de almacenamiento y ya no es una credencial. Los nombres de perfiles permanecen independientes de la cuenta.
 
 ## 2026-12-25

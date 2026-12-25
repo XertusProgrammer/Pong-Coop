@@ -53,3 +53,36 @@ test('concurrent joins cannot overfill a room', async () => {
   assert.equal(manager.rooms.get(code).players.length, 2);
   assert.equal([...second.emitted, ...third.emitted].filter((message) => message.name === 'room-error').length, 1);
 });
+
+test('concurrent finish requests persist and emit only once', async () => {
+  let updates = 0;
+  const data = { settings: {}, statsDB: { ALFA: { name: 'ALFA', modes: {} } } };
+  const emitted = [];
+  const manager = new RoomManager({
+    to: () => ({ emit: (name, payload) => emitted.push({ name, payload }) })
+  }, {
+    async update(callback) {
+      updates += 1;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return callback(data);
+    }
+  });
+  const room = {
+    code: 'ABC123',
+    mode: '1v1',
+    difficulty: 'easy',
+    players: [{ profile: { name: 'ALFA' } }, { profile: { name: 'ALFA' } }],
+    timer: null,
+    closed: false
+  };
+  const result = { winner: 'left', leftScore: 5, rightScore: 2, maxRally: 3 };
+
+  await Promise.all([
+    manager.finishRoom(room, result),
+    manager.finishRoom(room, result)
+  ]);
+
+  assert.equal(updates, 1);
+  assert.equal(emitted.filter((message) => message.name === 'game-over').length, 1);
+  assert.equal(room.closed, true);
+});

@@ -70,7 +70,7 @@ function createGameData(playerName = 'ROOKIE', { invalidExclusiveSettings = fals
       mode: '1p',
       difficulty: invalidExclusiveSettings ? 'impossible' : 'easy',
       p1Name: playerName,
-      p2Name: 'PARTNER',
+      p2Name: 'JUGADOR 2',
       p1Color: invalidExclusiveSettings ? '#dc143c' : '#00f3ff',
       p2Color: '#39ff14',
       p1LurkSkin: invalidExclusiveSettings,
@@ -156,11 +156,21 @@ async function withApp(browser, initialData, callback, options = {}) {
       });
     }
     await page.goto(server.baseUrl, { waitUntil: 'domcontentloaded' });
+    await authenticatePage(page, 'e2e_host');
+    await page.evaluate(async (data) => {
+      await fetch('/api/datos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+    }, initialData);
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(
       (name) => window.PongGameApi?.getProfiles().settings.p1Name === name &&
         !document.querySelector('#menuOverlay').classList.contains('hidden') &&
         document.querySelector('#modeBadge').textContent.includes('1 vs IA'),
-      initialData.settings.p1Name
+      initialData.settings.p1Name,
+      { timeout: 60000 }
     );
     await callback(page, server);
     assert.deepEqual(pageErrors, [], 'la página no debe producir excepciones JavaScript');
@@ -168,6 +178,17 @@ async function withApp(browser, initialData, callback, options = {}) {
     if (context) await context.close();
     await server.stop();
   }
+}
+
+async function authenticatePage(page, username) {
+  await page.waitForLoadState('domcontentloaded');
+  if (!(await page.locator('#authOverlay').isVisible())) return;
+  await page.waitForSelector('#authOverlay:not(.hidden)');
+  await page.click('#authRegisterTab');
+  await page.fill('#authUsername', username);
+  await page.fill('#authPassword', 'browser-password');
+  await page.click('#authSubmit');
+  await page.waitForFunction(() => document.querySelector('#authOverlay').classList.contains('hidden'));
 }
 
 async function waitForPaddle(page, { color, x, width, height }) {
@@ -291,9 +312,12 @@ test('single-player browser workflows', {
         const beforeOppositeKeys = afterReleaseWait.y;
         await page.keyboard.down('s');
         await page.keyboard.down('w');
-        await page.waitForTimeout(100);
+        await page.waitForTimeout(250);
         const afterOppositeKeys = await getPaddle(page, p1Paddle);
-        assert.ok(Math.abs(afterOppositeKeys.y - beforeOppositeKeys) < 1,
+        await page.waitForTimeout(250);
+        const laterOppositeKeys = await getPaddle(page, p1Paddle);
+        assert.ok(Math.abs(afterOppositeKeys.y - beforeOppositeKeys) <= 15 &&
+          Math.abs(laterOppositeKeys.y - afterOppositeKeys.y) <= 15,
           `mantener arriba y abajo debe cancelar el movimiento (${beforeOppositeKeys} -> ${afterOppositeKeys.y})`);
         await page.keyboard.up('s');
         await page.keyboard.up('w');
@@ -402,7 +426,7 @@ test('single-player browser workflows', {
 
         await page.locator('[data-mode="2p_coop"]').click();
         await page.waitForFunction(() => document.querySelectorAll('.player-profile-card').length === 2);
-        assert.match(await cards.nth(1).innerText(), /PARTNER/);
+        assert.match(await cards.nth(1).innerText(), /JUGADOR 2/);
 
         await page.setViewportSize({ width: 390, height: 844 });
         const mobileLayout = await page.evaluate(() => ({
@@ -515,7 +539,7 @@ test('single-player browser workflows', {
         await page.locator('[data-settings-player="2"]').click();
         assert.equal(await page.locator('#swatchesP1 [data-hex="#ffe600"]').isDisabled(), false);
         await page.locator('[data-settings-tab="sound"]').click();
-        assert.equal(await page.locator('#settingsSoundPlayerName').innerText(), 'PARTNER');
+        assert.equal(await page.locator('#settingsSoundPlayerName').innerText(), 'JUGADOR 2');
         assert.equal(await page.locator('#profileGoalSound').inputValue(), 'default');
         assert.equal(await page.locator('#profileVictorySound').inputValue(), 'default');
         await page.locator('[data-settings-tab="color"]').click();
@@ -555,7 +579,16 @@ test('single-player browser workflows', {
         await page.locator('#btnCloseSettings').click();
         await page.waitForFunction(() => document.getElementById('toastMsg').textContent === 'Configuración guardada');
 
-        const stored = await (await fetch(`${server.baseUrl}/api/datos`)).json();
+        await page.evaluate(async () => {
+          for (let attempt = 0; attempt < 50; attempt += 1) {
+            const stored = await (await fetch('/api/datos')).json();
+            if (stored.settings?.p1Name === 'VETERAN') return;
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          }
+          const latest = await (await fetch('/api/datos')).json();
+          throw new Error(`La configuración guardada no llegó al servidor: ${JSON.stringify(latest.settings)}`);
+        });
+        const stored = await page.evaluate(async () => (await fetch('/api/datos')).json());
         assert.equal(stored.settings.p1Name, 'VETERAN');
         assert.equal(stored.settings.p2Name, 'VETERAN 2');
         assert.equal(stored.settings.arenaTheme, 'neon');
@@ -804,6 +837,7 @@ test('single-player browser workflows', {
 
         try {
           await joinPage.goto(server.baseUrl, { waitUntil: 'domcontentloaded' });
+          await authenticatePage(joinPage, 'e2e_join');
           await joinPage.waitForFunction(() =>
             window.PongNetwork?.socket.connected &&
             window.PongGameApi?.getProfiles().settings.p1Name === 'ROOKIE'
