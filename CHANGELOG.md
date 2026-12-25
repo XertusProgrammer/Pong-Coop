@@ -1,9 +1,5 @@
 # Registro de cambios
 
-## 2026-12-24
-
-- Se añadió al mapa una intensificación visual progresiva ligada a la velocidad de la pelota: el fondo, la cuadrícula y el anillo central ganan intensidad de forma suave según aumenta la velocidad, conservando la apariencia del mapa. El cambio no modifica controles, configuración ni comportamiento de juego. Verificación: `npm run build` y las pruebas automatizadas correspondientes.
-
 ## 2026-12-18
 
 - Se corrigió la carga de las apariencias de perfiles multijugador guardados con el esquema actual, por lo que cada participante conserva el color y la pala que tiene equipados. El anfitrión ahora puede usar el modo debug durante la partida en red, incluidos los ajustes de pala y velocidad; el segundo jugador no puede activarlo y las partidas con debug no guardan estadísticas. Se añadió al anfitrión un botón para copiar el código de sala y se retiró esa función de la lista local de pendientes. Verificación: 65 pruebas aprobadas, incluida la prueba de navegador con dos clientes, y `npm run build` correcto.

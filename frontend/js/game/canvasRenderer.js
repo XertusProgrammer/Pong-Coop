@@ -1,42 +1,12 @@
-import { BALL_BASE_SPEED, HUMAN_PADDLE_SIZES, LOGICAL_HEIGHT, LOGICAL_WIDTH, ROGER_BOSS_COLOR, ROGY_COMPANION_COLOR, SERVE_DELAY_SECONDS } from '../../../shared/game/constants.js';
-
-const COURT_INTENSITY_MAX_SPEED = 900;
-
-function hexToRgb(hex) {
-  const normalized = hex.replace('#', '');
-  if (!/^[0-9a-f]{6}$/i.test(normalized)) return null;
-  return {
-    r: parseInt(normalized.slice(0, 2), 16),
-    g: parseInt(normalized.slice(2, 4), 16),
-    b: parseInt(normalized.slice(4, 6), 16)
-  };
-}
-
-function mixColors(fromHex, toHex, amount) {
-  const from = hexToRgb(fromHex);
-  const to = hexToRgb(toHex);
-  if (!from || !to) return fromHex;
-  const mix = (start, end) => Math.round(start + (end - start) * amount);
-  return `rgb(${mix(from.r, to.r)}, ${mix(from.g, to.g)}, ${mix(from.b, to.b)})`;
-}
+import { HUMAN_PADDLE_SIZES, LOGICAL_HEIGHT, LOGICAL_WIDTH, ROGER_BOSS_COLOR, ROGY_COMPANION_COLOR, SERVE_DELAY_SECONDS } from '../../../shared/game/constants.js';
 
 export function createCanvasRenderer({ ctx, arenaOptions, getState, debugElements }) {
   const { dbgSpeed, dbgHits, dbgPhase, dbgPaddleSize, dbgAILapse } = debugElements;
-      let courtIntensity = 0;
-      let lastCourtIntensityUpdate = performance.now();
       function drawCourt() {
-        const { settings, networkVisuals, ball } = getState();
+        const { settings, networkVisuals } = getState();
         const visuals = networkVisuals || settings;
         const arena = arenaOptions.find((option) => option.id === visuals.arenaTheme) || arenaOptions[0];
-
-        const now = performance.now();
-        const elapsedSeconds = Math.min(0.1, Math.max(0, (now - lastCourtIntensityUpdate) / 1000));
-        lastCourtIntensityUpdate = now;
-        const ballSpeed = Number.isFinite(Number(ball?.speed)) ? Number(ball.speed) : BALL_BASE_SPEED;
-        const targetIntensity = Math.min(1, Math.max(0, (ballSpeed - BALL_BASE_SPEED) / (COURT_INTENSITY_MAX_SPEED - BALL_BASE_SPEED)));
-        courtIntensity += (targetIntensity - courtIntensity) * (1 - Math.exp(-elapsedSeconds * 7));
-
-        ctx.fillStyle = mixColors(arena.background, arena.accent, courtIntensity * 0.22);
+        ctx.fillStyle = arena.background;
         ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
         // Cuadrícula sutil de fondo
@@ -54,25 +24,6 @@ export function createCanvasRenderer({ ctx, arenaOptions, getState, debugElement
           ctx.lineTo(LOGICAL_WIDTH, y);
           ctx.stroke();
         }
-        if (courtIntensity > 0.001) {
-          const accent = hexToRgb(arena.accent);
-          ctx.strokeStyle = accent
-            ? `rgba(${accent.r}, ${accent.g}, ${accent.b}, ${0.18 * courtIntensity})`
-            : arena.grid;
-          ctx.lineWidth = 1;
-          for (let x = 50; x < LOGICAL_WIDTH; x += 50) {
-            ctx.beginPath();
-            ctx.moveTo(x, 0);
-            ctx.lineTo(x, LOGICAL_HEIGHT);
-            ctx.stroke();
-          }
-          for (let y = 50; y < LOGICAL_HEIGHT; y += 50) {
-            ctx.beginPath();
-            ctx.moveTo(0, y);
-            ctx.lineTo(LOGICAL_WIDTH, y);
-            ctx.stroke();
-          }
-        }
 
         // Línea central discontinua
         ctx.save();
@@ -86,10 +37,7 @@ export function createCanvasRenderer({ ctx, arenaOptions, getState, debugElement
         ctx.restore();
 
         // Círculo central
-        const accent = hexToRgb(arena.accent);
-        ctx.strokeStyle = courtIntensity > 0.001 && accent
-          ? `rgba(${accent.r}, ${accent.g}, ${accent.b}, ${0.12 + 0.34 * courtIntensity})`
-          : arena.ring;
+        ctx.strokeStyle = arena.ring;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2, 62, 0, Math.PI * 2);
