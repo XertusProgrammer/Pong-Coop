@@ -7,9 +7,27 @@ export function createNetworkMatch({
   dom,
   effectsState,
   audio,
-  getNetworkProfileForSide,
   getProfileSoundPreference
 }) {
+  function getNetworkProfileForSide(team) {
+    if (runtime.matchConfig.mode === '2p') {
+      return networkState.players[team === 'left' ? 0 : 1];
+    }
+    if (runtime.matchConfig.mode === '2p_coop') {
+      return team === 'left' ? networkState.players[networkState.slot] : null;
+    }
+    if (runtime.matchConfig.mode === 'custom') {
+      const customMatch = runtime.matchConfig.customMatch;
+      const slots = customMatch && customMatch[`${team}Team`] || [];
+      const playerIndexes = slots
+        .map((slot) => slot.type === 'p1' ? 0 : slot.type === 'p2' ? 1 : -1)
+        .filter((index) => index >= 0);
+      const preferredIndex = playerIndexes.includes(networkState.slot) ? networkState.slot : playerIndexes[0];
+      return typeof preferredIndex === 'number' ? networkState.players[preferredIndex] : null;
+    }
+    return null;
+  }
+
   function applySnapshot(snapshot) {
     if (!networkState.controlled) return;
     const remoteState = normalizeRemoteSnapshot(snapshot);

@@ -38,6 +38,13 @@ export function ensureUniqueFriendCodes(profiles, getRandomBytes) {
   return { profiles: normalizedProfiles, changed };
 }
 
+export function getProfileSoundPreference(statsDB, profileName, preference) {
+  const key = (profileName || '').trim().toUpperCase();
+  return key && statsDB[key] && typeof statsDB[key][preference] === 'string'
+    ? statsDB[key][preference]
+    : 'default';
+}
+
 export function isRestrictedBossColor(hex) {
   const lower = (hex || '').toLowerCase();
   return lower === LURK_BOSS_COLOR.toLowerCase() ||

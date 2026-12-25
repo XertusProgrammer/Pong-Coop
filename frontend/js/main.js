@@ -10,6 +10,7 @@ import { createNetworkMatch } from './game/networkMatch.js';
 import {
   countHumanPlayersInMatch as countPlayersInMatch,
   createBallReset,
+  createInitialMatchConfig,
   createPaddleBuilder,
   getSpeedFactorForMatch as getSpeedFactorForConfig
 } from './game/localMatch.js';
@@ -30,6 +31,7 @@ import {
   enforceProfileOwnership,
   hasPlayerDefeatedLurk as profileHasDefeatedLurk,
   hasPlayerDefeatedRoger as profileHasDefeatedRoger,
+  getProfileSoundPreference as resolveProfileSoundPreference,
   isDifficultyUnlocked as isProfileDifficultyUnlocked,
   normalizeArenaBorderColor as normalizeProfileArenaBorderColor
 } from './profiles/profileRules.js';
@@ -551,56 +553,15 @@ const localSimulation = createLocalSimulation({
   resetBall
 });
 
-function getProfileSoundPreference(profileName, preference) {
-  const key = (profileName || '').trim().toUpperCase();
-  return key && statsDB[key] && typeof statsDB[key][preference] === 'string'
-    ? statsDB[key][preference]
-    : 'default';
-}
-
 function getProfileSoundForControl(control, preference) {
   if (control !== 'p1' && control !== 'p2') return 'default';
-  return getProfileSoundPreference(settings[`${control}Name`], preference);
-}
-
-function getNetworkProfileForSide(team) {
-  if (matchConfig.mode === '2p') return networkState.players[team === 'left' ? 0 : 1];
-  if (matchConfig.mode === '2p_coop') {
-    return team === 'left' ? networkState.players[networkState.slot] : null;
-  }
-  if (matchConfig.mode === 'custom') {
-    const customMatch = matchConfig.customMatch;
-    const slots = customMatch && customMatch[`${team}Team`] || [];
-    const playerIndexes = slots
-      .map((slot) => slot.type === 'p1' ? 0 : slot.type === 'p2' ? 1 : -1)
-      .filter((index) => index >= 0);
-    const preferredIndex = playerIndexes.includes(networkState.slot) ? networkState.slot : playerIndexes[0];
-    return typeof preferredIndex === 'number' ? networkState.players[preferredIndex] : null;
-  }
-  return null;
+  return resolveProfileSoundPreference(statsDB, settings[`${control}Name`], preference);
 }
 
 function startNewMatch() {
   ensureAudioContext();
-  const isBoss = settings.mode === '1p' && (settings.difficulty === 'impossible' || settings.difficulty === 'roger');
-
-  matchConfig = {
-    mode: settings.mode,
-    difficulty: settings.difficulty,
-    winScoreLeft: isBoss ? 1 : 5,
-    winScoreRight: isBoss ? 3 : 5,
-    isBossMatch: isBoss,
-    isSpectator: settings.mode === 'custom' && settings.customMatch.spectator,
-    leftScore: 0,
-    rightScore: 0,
-    rallyHits: 0,
-    maxRally: 0,
-    maxSpeedMult: 1.0,
-    serveDelayTimer: 0,
-    lastPointMessage: '',
-    lastPointColor: '#00f3ff',
-    startTimeMs: performance.now()
-  };
+  matchConfig = createInitialMatchConfig(settings, performance.now());
+  const isBoss = matchConfig.isBossMatch;
 
   usedDebugInCurrentMatch = Boolean(debugMode);
   effectsState.shakeTime = 0;
@@ -700,8 +661,8 @@ function finishMatch(leftWon) {
     settings,
     usedDebugInCurrentMatch,
     debugMode,
-    p1VictorySound: getProfileSoundPreference(settings.p1Name, 'victorySound'),
-    p2VictorySound: getProfileSoundPreference(settings.p2Name, 'victorySound')
+    p1VictorySound: resolveProfileSoundPreference(statsDB, settings.p1Name, 'victorySound'),
+    p2VictorySound: resolveProfileSoundPreference(statsDB, settings.p2Name, 'victorySound')
   });
   const matchUsedDebug = finish.matchUsedDebug;
   usedDebugInCurrentMatch = matchUsedDebug;
@@ -864,8 +825,8 @@ const networkMatch = createNetworkMatch({
   },
   effectsState,
   audio: { playWallSound, playPaddleSound, playScoreSound, playVictoryFanfare },
-  getNetworkProfileForSide,
-  getProfileSoundPreference
+  getProfileSoundPreference: (profileName, preference) =>
+    resolveProfileSoundPreference(statsDB, profileName, preference)
 });
 
 const gameApi = {

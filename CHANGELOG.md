@@ -2,6 +2,10 @@
 
 ## 2026-12-25
 
+- Se trasladó la creación pura de la configuración inicial de partida a `localMatch.js`, la consulta de preferencias de sonido a `profileRules.js` y la resolución de perfiles de red a `networkMatch.js`. `main.js` conserva la orquestación, los efectos y la reproducción de audio. Verificación: build correcto, `npm test` con 119 pruebas aprobadas y `npm run test:architecture` con 3 pruebas aprobadas.
+
+## 2026-12-25
+
 - Se trasladó a `profileRules.js` la normalización del borde de arena y la generación pura de códigos de amigo únicos, dejando en `main.js` los adaptadores que aplican cambios al estado y usan la criptografía del navegador. La petición HTTP de código de amigo ahora está en `state.js`. Verificación: build correcto, `npm test` con 117 pruebas aprobadas y `npm run test:architecture` con 3 pruebas aprobadas.
 
 ## 2026-12-25

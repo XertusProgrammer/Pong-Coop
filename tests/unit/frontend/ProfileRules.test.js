@@ -5,9 +5,21 @@ import {
   ensurePlayerProfile,
   ensureUniqueFriendCodes,
   enforceProfileOwnership,
+  getProfileSoundPreference,
   isDifficultyUnlocked,
   normalizeArenaBorderColor
 } from '../../../frontend/js/profiles/profileRules.js';
+
+test('profile sound lookup normalizes profile names and falls back for missing preferences', () => {
+  const statsDB = {
+    PLAYER: { goalSound: 'laser', victorySound: 'fanfare' }
+  };
+
+  assert.equal(getProfileSoundPreference(statsDB, ' player ', 'goalSound'), 'laser');
+  assert.equal(getProfileSoundPreference(statsDB, 'PLAYER', 'victorySound'), 'fanfare');
+  assert.equal(getProfileSoundPreference(statsDB, 'missing', 'goalSound'), 'default');
+  assert.equal(getProfileSoundPreference(statsDB, 'PLAYER', 'unknown'), 'default');
+});
 
 test('profile helpers normalize arena borders and friend codes without mutating input', () => {
   const options = [

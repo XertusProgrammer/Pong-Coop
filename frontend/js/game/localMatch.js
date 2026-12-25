@@ -18,6 +18,29 @@ import {
   SERVE_DELAY_SECONDS
 } from '../../../shared/game/constants.js';
 
+export function createInitialMatchConfig(settings, startTimeMs) {
+  const isBoss = settings.mode === '1p' &&
+    (settings.difficulty === 'impossible' || settings.difficulty === 'roger');
+
+  return {
+    mode: settings.mode,
+    difficulty: settings.difficulty,
+    winScoreLeft: isBoss ? 1 : 5,
+    winScoreRight: isBoss ? 3 : 5,
+    isBossMatch: isBoss,
+    isSpectator: settings.mode === 'custom' && settings.customMatch.spectator,
+    leftScore: 0,
+    rightScore: 0,
+    rallyHits: 0,
+    maxRally: 0,
+    maxSpeedMult: 1.0,
+    serveDelayTimer: 0,
+    lastPointMessage: '',
+    lastPointColor: '#00f3ff',
+    startTimeMs
+  };
+}
+
 export function createBallReset(directionToRight, withDelay = false, randomValue = Math.random()) {
   const angle = (randomValue * 0.7 - 0.35);
   const dirX = directionToRight ? 1 : -1;

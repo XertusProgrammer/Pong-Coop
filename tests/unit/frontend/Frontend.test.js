@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getProfileChoices } from '../../../frontend/js/state.js';
-import { createBallReset } from '../../../frontend/js/game/localMatch.js';
+import { createBallReset, createInitialMatchConfig } from '../../../frontend/js/game/localMatch.js';
 import { clampPaddleY, getPaddleBounce } from '../../../shared/game/physics.js';
 import { normalizeRemoteSnapshot } from '../../../frontend/js/game/renderer.js';
 import { spawnParticles, triggerShake, updateEffects } from '../../../frontend/js/game/effects.js';
@@ -28,17 +28,20 @@ test('network match applies snapshots and begins match state', () => {
     modeBadge: { textContent: '' },
     footerHint: { textContent: '' }
   };
+  const soundLookups = [];
   const networkMatch = createNetworkMatch({
     networkState,
     runtime,
     dom,
     effectsState: { particles: [], shakeTime: 0, shakeIntensity: 0 },
     audio: { playWallSound() {}, playPaddleSound() {}, playScoreSound() {}, playVictoryFanfare() {} },
-    getNetworkProfileForSide() {},
-    getProfileSoundPreference() { return 'default'; }
+    getProfileSoundPreference(profileName, preference) {
+      soundLookups.push({ profileName, preference });
+      return 'default';
+    }
   });
 
-  networkMatch.beginMatch({ mode: '1v1', players: [{ name: 'P1' }], slot: 0 });
+  networkMatch.beginMatch({ mode: '1v1', players: [{ name: 'P1' }, { name: 'P2' }], slot: 0 });
   assert.equal(networkState.controlled, true);
   assert.equal(runtime.gameState, 'playing');
 
@@ -56,6 +59,37 @@ test('network match applies snapshots and begins match state', () => {
   });
   assert.equal(runtime.ball.x, 100);
   assert.equal(runtime.matchConfig.leftScore, 1);
+
+  networkMatch.handleEvents([{ type: 'score-left' }]);
+  assert.deepEqual(soundLookups, [{ profileName: 'P1', preference: 'goalSound' }]);
+});
+
+test('initial local match configuration is derived from settings without mutation', () => {
+  const settings = {
+    mode: '1p',
+    difficulty: 'roger',
+    customMatch: { spectator: false }
+  };
+  const config = createInitialMatchConfig(settings, 1234);
+
+  assert.deepEqual(config, {
+    mode: '1p',
+    difficulty: 'roger',
+    winScoreLeft: 1,
+    winScoreRight: 3,
+    isBossMatch: true,
+    isSpectator: false,
+    leftScore: 0,
+    rightScore: 0,
+    rallyHits: 0,
+    maxRally: 0,
+    maxSpeedMult: 1.0,
+    serveDelayTimer: 0,
+    lastPointMessage: '',
+    lastPointColor: '#00f3ff',
+    startTimeMs: 1234
+  });
+  assert.deepEqual(settings, { mode: '1p', difficulty: 'roger', customMatch: { spectator: false } });
 });
 
 test('effects create, trigger and update the visual effect state', () => {
