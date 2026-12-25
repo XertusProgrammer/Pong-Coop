@@ -2,6 +2,10 @@
 
 ## 2026-12-25
 
+- Se añadió una comprobación arquitectónica para exigir que el script `build` revise sintácticamente todos los archivos JavaScript de `frontend/js/`, y un favicon SVG de Pong en `frontend/index.html`. Verificación: build correcto, `npm test` con 120 pruebas aprobadas, `npm run test:architecture` con 4 pruebas aprobadas y `git diff --check` limpio.
+
+## 2026-12-25
+
 - Se trasladó la creación pura de la configuración inicial de partida a `localMatch.js`, la consulta de preferencias de sonido a `profileRules.js` y la resolución de perfiles de red a `networkMatch.js`. `main.js` conserva la orquestación, los efectos y la reproducción de audio. Verificación: build correcto, `npm test` con 119 pruebas aprobadas y `npm run test:architecture` con 3 pruebas aprobadas.
 
 ## 2026-12-25

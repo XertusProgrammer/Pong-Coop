@@ -5,6 +5,17 @@ import { fileURLToPath } from 'node:url';
 
 const sourcePath = (path) => fileURLToPath(new URL(path, import.meta.url));
 
+async function readJavaScriptFiles(directory) {
+  const entries = await fs.readdir(directory, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const fullPath = `${directory}/${entry.name}`;
+    if (entry.isDirectory()) files.push(...await readJavaScriptFiles(fullPath));
+    else if (entry.name.endsWith('.js')) files.push(fullPath);
+  }
+  return files;
+}
+
 test('architecture keeps shared rules and side-effect boundaries in their owning modules', async () => {
   const [
     main,
@@ -43,6 +54,29 @@ test('architecture keeps shared rules and side-effect boundaries in their owning
   assert.doesNotMatch(profileRules, /export\s*\{\s*createEmptyStatsBucket\s*\}/);
 });
 
+test('build syntax-checks every JavaScript file under frontend/js', async () => {
+  const [packageContents, frontendFiles] = await Promise.all([
+    fs.readFile(sourcePath('../../package.json'), 'utf8'),
+    readJavaScriptFiles(sourcePath('../../frontend/js'))
+  ]);
+  const buildScript = JSON.parse(packageContents).scripts.build;
+  const checkedFrontendFiles = new Set(
+    [...buildScript.matchAll(/node\s+--check\s+([^\s&]+)/g)]
+      .map((match) => match[1].replace(/\\/g, '/'))
+      .filter((file) => file.startsWith('frontend/js/'))
+  );
+  const frontendRoot = sourcePath('../../frontend/js');
+  const missingFromBuild = frontendFiles
+    .map((file) => `frontend/js/${file.slice(frontendRoot.length + 1).replace(/\\/g, '/')}`)
+    .filter((file) => !checkedFrontendFiles.has(file));
+
+  assert.deepEqual(
+    missingFromBuild,
+    [],
+    `package.json build must syntax-check every frontend JavaScript file; missing: ${missingFromBuild.join(', ')}`
+  );
+});
+
 test('architecture keeps cross-layer imports acyclic at the directory boundary', async () => {
   const [backendFiles, frontendFiles, sharedFiles] = await Promise.all([
     fs.readdir(sourcePath('../../backend')),
@@ -53,20 +87,9 @@ test('architecture keeps cross-layer imports acyclic at the directory boundary',
   assert.ok(frontendFiles.length > 0);
   assert.ok(sharedFiles.length > 0);
 
-  async function readTree(directory) {
-    const entries = await fs.readdir(directory, { withFileTypes: true });
-    const files = [];
-    for (const entry of entries) {
-      const fullPath = `${directory}/${entry.name}`;
-      if (entry.isDirectory()) files.push(...await readTree(fullPath));
-      else if (entry.name.endsWith('.js')) files.push(fullPath);
-    }
-    return files;
-  }
-
   const [frontendSources, sharedSources] = await Promise.all([
-    readTree(sourcePath('../../frontend')),
-    readTree(sourcePath('../../shared'))
+    readJavaScriptFiles(sourcePath('../../frontend')),
+    readJavaScriptFiles(sourcePath('../../shared'))
   ]);
   for (const file of frontendSources) {
     const source = await fs.readFile(file, 'utf8');
