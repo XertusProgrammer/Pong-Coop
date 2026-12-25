@@ -1,8 +1,12 @@
 export async function getCurrentUser() {
-  const response = await fetch('/api/auth/me', { cache: 'no-store' });
-  if (!response.ok) return null;
-  const data = await response.json();
-  return data.user || null;
+  try {
+    const response = await fetch('/api/auth/me', { cache: 'no-store' });
+    if (!response.ok) return null;
+    const data = await response.json();
+    return data.user || null;
+  } catch {
+    return null;
+  }
 }
 
 export function isTeapotCredentials(username, password) {

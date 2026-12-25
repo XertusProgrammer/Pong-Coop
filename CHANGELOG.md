@@ -2,6 +2,10 @@
 
 ## 2026-12-25
 
+- Se amplió la batería de pruebas en cinco frentes: ciclo de vida y eventos obsoletos de salas, escritura y normalización de cuentas/persistencia, configuraciones límite del motor, revocación y concurrencia de sesiones HTTP, y recuperación de autenticación ante fallos de red en navegador. La comprobación de autenticación ahora trata errores de transporte como ausencia de sesión para mantener visible la pantalla de acceso. Verificación: `npm test` completo aprobado con 110 pruebas.
+
+## 2026-12-25
+
 - Se añadió un easter egg y se perfeccionó su presentación y cobertura automatizada básica.
 
 ## 2026-12-25

@@ -111,6 +111,16 @@ test('focused browser flows', async (t) => {
         await context.close();
       }
     });
+
+    await t.test('authentication network failure leaves the login shell usable', async () => {
+      const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+      const page = await context.newPage();
+      await page.route('**/api/auth/me', (route) => route.abort('failed'));
+      await page.goto(server.baseUrl, { waitUntil: 'domcontentloaded' });
+      await page.locator('#authOverlay:not(.hidden)').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('#authSubmit').isEnabled(), true);
+      await context.close();
+    });
   } finally {
     await server.stop();
     await browser.close();

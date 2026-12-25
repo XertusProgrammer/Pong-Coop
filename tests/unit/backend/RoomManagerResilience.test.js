@@ -130,3 +130,35 @@ test('full rooms reject a third authenticated participant', async () => {
   assert.equal(manager.rooms.get(code).players.length, 2);
   assert.equal(third.emitted.at(-1).name, 'room-error');
 });
+
+test('leaving a room closes it and stale participant events are inert', async () => {
+  const accountStore = {
+    getUserBySession(token) { return token ? { id: token } : null; },
+    readPlayerData(userId) {
+      return { settings: {}, statsDB: { [userId.toUpperCase()]: { name: userId.toUpperCase(), color: '#00f3ff' } } };
+    }
+  };
+  const emitted = [];
+  const manager = new RoomManager({
+    to: (room) => ({ emit: (name, payload) => emitted.push({ room, name, payload }) })
+  }, accountStore);
+  const creator = createSocket('creator');
+  creator.handshake = { headers: { cookie: 'pong_session=alfa' } };
+  const other = createSocket('other');
+  other.handshake = { headers: { cookie: 'pong_session=beta' } };
+
+  await manager.createRoom(creator, { mode: '1v1', profileName: 'ALFA' });
+  const code = creator.emitted.find((message) => message.name === 'room-created').payload.code;
+  await manager.joinRoom(other, { code, profileName: 'BETA' });
+
+  manager.leaveRoom(creator, 'El creador salió.');
+  assert.equal(manager.rooms.has(code), false);
+  assert.equal(manager.playerRooms.has(creator.id), false);
+  assert.equal(manager.playerRooms.has(other.id), false);
+  assert.equal(emitted.some((message) => message.name === 'room-closed'), true);
+
+  assert.doesNotThrow(() => manager.setReady(creator, { ready: true }));
+  assert.doesNotThrow(() => manager.receiveInput(creator, { up: true }));
+  assert.doesNotThrow(() => manager.receiveDebugAction(creator, { action: 'paddle-grow' }));
+  assert.doesNotThrow(() => manager.leaveRoom(creator, 'desconexión repetida'));
+});

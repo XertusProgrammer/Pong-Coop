@@ -258,3 +258,49 @@ test('finish remains single-shot when goals are detected repeatedly', () => {
   assert.equal(result.winner, 'left');
   assert.deepEqual(game.snapshot(), endedSnapshot);
 });
+
+test('custom spectator and 3v3 configurations build finite independent paddles', () => {
+  const customMatch = {
+    spectator: true,
+    leftTeam: [
+      { type: 'roger', diff: 'hard' },
+      { type: 'ai', diff: 'normal' },
+      { type: 'lurk', diff: 'easy' }
+    ],
+    rightTeam: [
+      { type: 'roger', diff: 'hard' },
+      { type: 'ai', diff: 'normal' },
+      { type: 'lurk', diff: 'easy' }
+    ]
+  };
+  const game = new GameEngine({
+    mode: 'custom',
+    difficulty: 'normal',
+    players,
+    customMatch,
+    onFinish() {}
+  });
+
+  assert.ok(game.paddles.length >= 14);
+  for (const paddle of game.paddles) {
+    assert.ok(Number.isFinite(paddle.x));
+    assert.ok(Number.isFinite(paddle.y));
+    assert.ok(paddle.height > 0);
+  }
+  assert.equal(game.paddles.filter((paddle) => paddle.isRogy).length > 0, true);
+});
+
+test('long and negative ticks are bounded before updating simulation state', () => {
+  const game = new GameEngine({ mode: '1v1', difficulty: 'normal', players, onFinish() {} });
+  const paddle = game.paddles[0];
+  const initialY = paddle.y;
+
+  game.setInput(0, { direction: 1, y: null });
+  game.tick(-10);
+  game.tick(1000);
+
+  assert.ok(Number.isFinite(paddle.y));
+  assert.ok(paddle.y >= 8);
+  assert.ok(paddle.y <= 560 - paddle.height - 8);
+  assert.ok(paddle.y !== initialY);
+});

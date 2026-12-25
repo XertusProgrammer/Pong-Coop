@@ -70,3 +70,26 @@ test('player data is isolated between accounts and corrupt JSON is ignored', (t)
   store.db.prepare('UPDATE player_data SET data = ? WHERE user_id = ?').run('{bad', first.id);
   assert.equal(store.readPlayerData(first.id), null);
 });
+
+test('consecutive writes for one account preserve the latest complete payload', (t) => {
+  const store = createStore(t);
+  const user = store.register('concurrent_user', 'password-123');
+
+  const payloads = Array.from({ length: 20 }, (_, index) => ({
+    settings: { volume: index },
+    statsDB: { PLAYER: { name: 'PLAYER', generation: index } }
+  }));
+  payloads.forEach((payload) => store.writePlayerData(user.id, payload));
+
+  assert.deepEqual(store.readPlayerData(user.id), payloads.at(-1));
+});
+
+test('normalized usernames handle surrounding whitespace and unicode normalization', (t) => {
+  const store = createStore(t);
+  const user = store.register('  NFKC_User  ', 'password-123');
+
+  assert.equal(store.authenticate('nfkc_user', 'password-123').id, user.id);
+  assert.equal(store.normalizeUsername('  NFKC_User  '), 'nfkc_user');
+  assert.throws(() => store.register('NFKC_USER', 'other-password'), (error) =>
+    error.code === 'USERNAME_EXISTS');
+});

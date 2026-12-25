@@ -216,3 +216,50 @@ test('HTTP auth and payload boundaries reject duplicates and oversized bodies', 
     await server.stop();
   }
 });
+
+test('revoked sessions cannot read or write player data and concurrent writes remain valid', async () => {
+  const server = await startIsolatedServer();
+  try {
+    const cookie = await register(server.baseUrl, 'session_recovery');
+    await fetch(`${server.baseUrl}/api/auth/logout`, {
+      method: 'POST',
+      headers: { cookie }
+    });
+
+    const revokedGet = await fetch(`${server.baseUrl}/api/datos`, { headers: { cookie } });
+    assert.equal(revokedGet.status, 401);
+    const revokedPost = await fetch(`${server.baseUrl}/api/datos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', cookie },
+      body: JSON.stringify({ settings: {}, statsDB: {} })
+    });
+    assert.equal(revokedPost.status, 401);
+
+    const login = await fetch(`${server.baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'session_recovery', password: 'password-123' })
+    });
+    assert.equal(login.status, 200);
+    const activeCookie = login.headers.get('set-cookie').split(';', 1)[0];
+    const writes = Array.from({ length: 8 }, (_, index) =>
+      fetch(`${server.baseUrl}/api/datos`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', cookie: activeCookie },
+        body: JSON.stringify({
+          settings: { volume: index },
+          statsDB: { PLAYER: { name: 'PLAYER', generation: index } }
+        })
+      }));
+
+    const responses = await Promise.all(writes);
+    assert.equal(responses.every((response) => response.status === 200), true);
+    const saved = await fetch(`${server.baseUrl}/api/datos`, { headers: { cookie: activeCookie } });
+    assert.equal(saved.status, 200);
+    const data = await saved.json();
+    assert.equal(typeof data.settings.volume, 'number');
+    assert.equal(data.statsDB.PLAYER.name, 'PLAYER');
+  } finally {
+    await server.stop();
+  }
+});
