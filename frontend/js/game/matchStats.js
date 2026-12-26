@@ -1,4 +1,5 @@
 import { recordMatchBucket } from '../../../shared/game/matchStats.js';
+import { COIN_REWARDS } from '../../../shared/game/constants.js';
 
 export function resolveLocalMatchFinish({
   leftWon,
@@ -54,12 +55,18 @@ export function resolveLocalMatchFinish({
     : control === 'p2'
       ? p2VictorySound
       : 'default';
+  const equipmentUnlockedMessage = leftWon && matchConfig.isBossMatch && !matchUsedDebug
+    ? matchConfig.difficulty === 'roger'
+      ? '🆕 ¡NUEVO EQUIPAMIENTO DESBLOQUEADO! Skin y colores exclusivos de ROGER y ROGY.'
+      : '🆕 ¡NUEVO EQUIPAMIENTO DESBLOQUEADO! Skin y color exclusivo de LURK.'
+    : '';
 
   return {
     matchUsedDebug,
     shouldRecordStats: !matchUsedDebug && !matchConfig.isSpectator,
     title,
     titleColor,
+    equipmentUnlockedMessage,
     leftScoreLabel: matchConfig.isBossMatch
       ? String(matchConfig.leftScore)
       : String(matchConfig.leftScore),
@@ -92,6 +99,7 @@ export function applyMatchStats({
     recordMatchBucket(p1Prof.modes['1p'][sub], leftWon, matchConfig.leftScore, matchConfig.rightScore, matchConfig.maxRally);
 
     if (leftWon) {
+      p1Prof.gold += COIN_REWARDS[sub] || 0;
       if (sub === 'easy') {
         p1Prof.unlockedNormal = true;
       } else if (sub === 'normal') {
@@ -110,6 +118,9 @@ export function applyMatchStats({
     recordMatchBucket(p2Prof.modes['2p_coop'], leftWon, matchConfig.leftScore, matchConfig.rightScore, matchConfig.maxRally);
 
     if (leftWon) {
+      const reward = COIN_REWARDS[matchConfig.difficulty] || 0;
+      p1Prof.gold += reward;
+      p2Prof.gold += reward;
       if (matchConfig.difficulty === 'easy') {
         p1Prof.unlockedNormal = true;
         p2Prof.unlockedNormal = true;

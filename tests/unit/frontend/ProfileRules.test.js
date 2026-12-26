@@ -7,7 +7,8 @@ import {
   enforceProfileOwnership,
   getProfileSoundPreference,
   isDifficultyUnlocked,
-  normalizeArenaBorderColor
+  normalizeArenaBorderColor,
+  spendPlayerGold
 } from '../../../frontend/js/profiles/profileRules.js';
 
 test('profile sound lookup normalizes profile names and falls back for missing preferences', () => {
@@ -95,6 +96,18 @@ test('gold updates are clamped and difficulty unlocks follow profile progression
 
   profile.unlockedNormal = true;
   assert.equal(isDifficultyUnlocked(statsDB, 'normal', settings), true);
+});
+
+test('boss challenge costs are deducted only when the profile can afford them', () => {
+  const statsDB = {};
+  addPlayerGold(statsDB, 'PLAYER', 10);
+
+  assert.equal(spendPlayerGold(statsDB, 'PLAYER', 6), true);
+  assert.equal(statsDB.PLAYER.gold, 4);
+  assert.equal(spendPlayerGold(statsDB, 'PLAYER', 10), false);
+  assert.equal(statsDB.PLAYER.gold, 4);
+  assert.equal(spendPlayerGold(statsDB, 'PLAYER', 0), false);
+  assert.equal(statsDB.PLAYER.gold, 4);
 });
 
 test('ownership enforcement removes locked skins and restricted colors', () => {

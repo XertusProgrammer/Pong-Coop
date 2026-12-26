@@ -18,6 +18,8 @@ export const ROGY_PADDLE_HEIGHT = 81;
 export const ROGY_PADDLE_WIDTH = 14;
 export const MAX_ROGERS_PER_TEAM = 3;
 export const AI_FIXED_COLOR = '#ff007f';
+export const COIN_REWARDS = Object.freeze({ easy: 1, normal: 5, hard: 20 });
+export const BOSS_CHALLENGE_COSTS = Object.freeze({ roger: 6, impossible: 10 });
 
 export const HUMAN_PADDLE_SIZES = {
   easy: 132,

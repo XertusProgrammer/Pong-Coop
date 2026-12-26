@@ -288,6 +288,21 @@ test('single-player browser workflows', {
 
         await page.locator('[data-mode="1p"]').click();
         assert.equal(await page.locator('#btnDiffRoger').isDisabled(), false);
+        assert.match(await page.locator('#btnDiffRoger').innerText(), /6/);
+        await page.locator('[data-diff="roger"]').click();
+        await page.locator('#btnStartGame').click();
+        await page.locator('#bossChallengeOverlay').waitFor({ state: 'visible' });
+        assert.match(await page.locator('#bossChallengeTitle').innerText(), /ROGER/);
+        assert.match(await page.locator('#bossChallengeCost').innerText(), /-6/);
+        assert.match(await page.locator('#bossChallengeBalance').innerText(), /0/);
+        assert.equal(await page.locator('#bossChallengePlayerPreview').getAttribute('data-color'), '#00f3ff');
+        assert.equal(await page.locator('#bossChallengeBossPreview').getAttribute('data-preview-boss'), 'roger');
+        assert.equal(await page.locator('.boss-arena-preview .preview-ball').count(), 0);
+        await page.locator('#btnConfirmBossChallenge').click();
+        assert.match(await page.locator('#toastMsg').innerText(), /Necesitas 6 monedas/);
+        await page.locator('#bossChallengeOverlay').waitFor({ state: 'visible' });
+        await page.locator('#btnCancelBossChallenge').click();
+        await page.locator('[data-diff="easy"]').click();
         await page.locator('#btnStartGame').click();
         assert.equal(await page.locator('#btnPause').isDisabled(), false);
         await waitForPaddle(page, { color: '#00f3ff', x: 34, width: 14, height: 132 });
@@ -647,12 +662,27 @@ test('single-player browser workflows', {
       });
     });
 
-    await t.test('jefes ROGER y LURK muestran sus reglas, tamaños y escuadrón de ocho ROGY', async () => {
-      await withApp(browser, createGameData('VETERAN'), async (page) => {
+    await t.test('ROGER muestra sus reglas, escuadrón de ocho ROGY y cobra su entrada', async () => {
+      const data = createGameData('VETERAN');
+      data.statsDB.VETERAN.gold = 6;
+      data.statsDB.VETERAN.rogerStatus = 'none';
+      data.statsDB.VETERAN.rogerUnlocked = false;
+      data.statsDB.VETERAN.lurkStatus = 'none';
+      data.statsDB.VETERAN.lurkUnlocked = false;
+      await withApp(browser, data, async (page) => {
         await page.locator('[data-diff="roger"]').click();
         assert.equal(await page.locator('#bossScoreRuleBox').isVisible(), true);
         assert.match(await page.locator('#bossScoreRuleText').innerText(), /1 punto a ROGER.*3 vidas/);
         await page.locator('#btnStartGame').click();
+        await page.locator('#bossChallengeOverlay').waitFor({ state: 'visible' });
+        assert.match(await page.locator('#bossChallengeCost').innerText(), /-6/);
+        assert.match(await page.locator('#bossChallengeBalance').innerText(), /6/);
+        assert.equal(await page.evaluate(() =>
+          window.__testGameApi.getProfiles().statsDB.VETERAN.gold), 6);
+        await page.locator('#btnConfirmBossChallenge').click();
+        assert.equal(await page.evaluate(() =>
+          window.__testGameApi.getProfiles().statsDB.VETERAN.gold), 0);
+        await page.locator('#bossChallengeOverlay').waitFor({ state: 'hidden' });
         await waitForPaddle(page, { color: '#a855f7', x: 944, width: 24, height: 121 });
         assert.match(await page.locator('#footerHint').innerText(), /ocho compañeros ROGY/);
         await page.waitForFunction(() => {
@@ -664,12 +694,36 @@ test('single-player browser workflows', {
         });
         assert.equal(await page.evaluate(() =>
           (window.__testHudTexts || []).some((text) => text === '❤️❤️❤️')), true);
+      });
+    });
 
-        await page.locator('#btnMenu').click();
+    await t.test('LURK se desbloquea tras ROGER y también cobra su entrada', async () => {
+      const data = createGameData('VETERAN');
+      data.statsDB.VETERAN.gold = 10;
+      data.statsDB.VETERAN.lurkStatus = 'none';
+      data.statsDB.VETERAN.lurkUnlocked = false;
+      await withApp(browser, data, async (page) => {
+        assert.equal(await page.locator('[data-diff="roger"]').isDisabled(), false);
+        assert.equal(await page.locator('[data-diff="impossible"]').isDisabled(), false);
+        await page.locator('[data-diff="roger"]').click();
+        await page.locator('#btnStartGame').click();
+        await page.locator('#bossChallengeOverlay').waitFor({ state: 'visible' });
+        await page.locator('#btnConfirmBossChallenge').click();
+        assert.match(await page.locator('#toastMsg').innerText(), /Ya has derrotado a ROGER/);
+        await page.locator('#bossChallengeOverlay').waitFor({ state: 'visible' });
+        await page.locator('#btnCancelBossChallenge').click();
         await page.locator('[data-diff="impossible"]').click();
         assert.equal(await page.locator('#bossScoreRuleBox').isVisible(), true);
         assert.match(await page.locator('#bossScoreRuleText').innerText(), /1 punto a LURK.*3 vidas/);
         await page.locator('#btnStartGame').click();
+        await page.locator('#bossChallengeOverlay').waitFor({ state: 'visible' });
+        assert.match(await page.locator('#bossChallengeCost').innerText(), /-10/);
+        assert.match(await page.locator('#bossChallengeBalance').innerText(), /10/);
+        assert.equal(await page.locator('#bossChallengeBossPreview').getAttribute('data-preview-boss'), 'lurk');
+        await page.locator('#btnConfirmBossChallenge').click();
+        assert.equal(await page.evaluate(() =>
+          window.__testGameApi.getProfiles().statsDB.VETERAN.gold), 0);
+        await page.locator('#bossChallengeOverlay').waitFor({ state: 'hidden' });
         await waitForPaddle(page, { color: '#dc143c', x: 948, width: 18, height: 208 });
         assert.match(await page.locator('#footerHint').innerText(), /disparos \+42%/);
         assert.equal(await page.evaluate(() =>

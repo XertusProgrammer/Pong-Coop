@@ -165,6 +165,14 @@ export function addPlayerGold(statsDB, playerName, amount) {
   return profile.gold;
 }
 
+export function spendPlayerGold(statsDB, playerName, amount) {
+  if (!Number.isSafeInteger(amount) || amount <= 0) return false;
+  const profile = ensurePlayerProfile(statsDB, playerName);
+  if (profile.gold < amount) return false;
+  profile.gold -= amount;
+  return true;
+}
+
 export function hasPlayerDefeatedLurk(statsDB, playerName) {
   const key = (playerName || '').trim().toUpperCase();
   return Boolean(statsDB[key] && statsDB[key].lurkUnlocked);

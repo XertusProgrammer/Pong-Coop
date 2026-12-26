@@ -52,12 +52,50 @@ test('local finish resolves player and debug outcomes', () => {
   assert.equal(aiResult.title, 'DERROTA');
   assert.equal(aiResult.didWin, false);
   assert.equal(aiResult.soundId, 'default');
+  assert.equal(aiResult.equipmentUnlockedMessage, '');
+
+  const rogerVictory = resolveLocalMatchFinish({
+    leftWon: true,
+    matchConfig: { ...baseMatch, mode: '1p', difficulty: 'roger', isBossMatch: true },
+    settings,
+    usedDebugInCurrentMatch: false,
+    debugMode: false
+  });
+  assert.match(rogerVictory.equipmentUnlockedMessage, /ROGER y ROGY/);
+
+  const lurkVictory = resolveLocalMatchFinish({
+    leftWon: true,
+    matchConfig: { ...baseMatch, mode: '1p', difficulty: 'impossible', isBossMatch: true },
+    settings,
+    usedDebugInCurrentMatch: false,
+    debugMode: false
+  });
+  assert.match(lurkVictory.equipmentUnlockedMessage, /LURK/);
+
+  const bossDefeat = resolveLocalMatchFinish({
+    leftWon: false,
+    matchConfig: { ...baseMatch, mode: '1p', difficulty: 'roger', isBossMatch: true },
+    settings,
+    usedDebugInCurrentMatch: false,
+    debugMode: false
+  });
+  assert.equal(bossDefeat.equipmentUnlockedMessage, '');
+
+  const debugBossVictory = resolveLocalMatchFinish({
+    leftWon: true,
+    matchConfig: { ...baseMatch, mode: '1p', difficulty: 'roger', isBossMatch: true },
+    settings,
+    usedDebugInCurrentMatch: false,
+    debugMode: true
+  });
+  assert.equal(debugBossVictory.equipmentUnlockedMessage, '');
 });
 
 function createProfile(name) {
   const bucket = () => ({ played: 0, wins: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, bestRally: 0 });
   return {
     name,
+    gold: 0,
     unlockedNormal: false,
     unlockedHard: false,
     lurkStatus: 'none',
@@ -141,13 +179,14 @@ function runLocalMatch({ mode, difficulty = 'easy', leftWon, customMatch }) {
 
 test('single-player wins unlock only the next earned difficulty or boss', async (t) => {
   const cases = [
-    { difficulty: 'easy', unlocked: 'unlockedNormal' },
-    { difficulty: 'normal', unlocked: 'unlockedHard' },
-    { difficulty: 'impossible', unlocked: 'lurkUnlocked', status: 'lurkStatus' },
-    { difficulty: 'roger', unlocked: 'rogerUnlocked', status: 'rogerStatus' }
+    { difficulty: 'easy', unlocked: 'unlockedNormal', reward: 1 },
+    { difficulty: 'normal', unlocked: 'unlockedHard', reward: 5 },
+    { difficulty: 'hard', reward: 20 },
+    { difficulty: 'impossible', unlocked: 'lurkUnlocked', status: 'lurkStatus', reward: 0 },
+    { difficulty: 'roger', unlocked: 'rogerUnlocked', status: 'rogerStatus', reward: 0 }
   ];
 
-  for (const { difficulty, unlocked, status } of cases) {
+  for (const { difficulty, unlocked, status, reward } of cases) {
     await t.test(`${difficulty} victory updates its bucket and progression`, () => {
       const { profile, recorded, ensureCalls } = runMatch({ difficulty, leftWon: true });
 
@@ -158,7 +197,8 @@ test('single-player wins unlock only the next earned difficulty or boss', async 
       assert.equal(profile.modes['1p'][difficulty].goalsFor, 5);
       assert.equal(profile.modes['1p'][difficulty].goalsAgainst, 2);
       assert.equal(profile.modes['1p'][difficulty].bestRally, 11);
-      assert.equal(profile[unlocked], true);
+      assert.equal(profile.gold, reward);
+      if (unlocked) assert.equal(profile[unlocked], true);
       if (status) assert.equal(profile[status], 'legit');
     });
   }
@@ -178,6 +218,7 @@ test('single-player losses record results but grant no progression', () => {
   });
   assert.equal(profile.unlockedNormal, false);
   assert.equal(profile.unlockedHard, false);
+  assert.equal(profile.gold, 0);
 });
 
 test('debugged and spectator matches do not create or change single-player stats', () => {
@@ -195,6 +236,7 @@ test('debugged and spectator matches do not create or change single-player stats
     assert.equal(profile.unlockedHard, false);
     assert.equal(profile.lurkUnlocked, false);
     assert.equal(profile.rogerUnlocked, false);
+    assert.equal(profile.gold, 0);
   }
 });
 
@@ -208,12 +250,19 @@ test('local coop results update both profiles and unlock difficulty only on vict
       played: 1, wins: 1, losses: 0, goalsFor: 5, goalsAgainst: 2, bestRally: 11
     });
     assert.equal(profile.unlockedNormal, true);
+    assert.equal(profile.gold, 1);
   }
 
   const defeat = runLocalMatch({ mode: '2p_coop', difficulty: 'normal', leftWon: false });
   for (const profile of Object.values(defeat.statsDB)) {
     assert.equal(profile.modes['2p_coop'].losses, 1);
     assert.equal(profile.unlockedHard, false);
+    assert.equal(profile.gold, 0);
+  }
+
+  for (const [difficulty, reward] of [['normal', 5], ['hard', 20]]) {
+    const win = runLocalMatch({ mode: '2p_coop', difficulty, leftWon: true });
+    assert.deepEqual(Object.values(win.statsDB).map((profile) => profile.gold), [reward, reward]);
   }
 });
 
@@ -227,6 +276,8 @@ test('local 1v1 results record opposite outcomes and score perspectives', () => 
   assert.deepEqual(statsDB.PARTNER.modes['2p'], {
     played: 1, wins: 0, losses: 1, goalsFor: 2, goalsAgainst: 5, bestRally: 11
   });
+  assert.equal(statsDB.TESTER.gold, 0);
+  assert.equal(statsDB.PARTNER.gold, 0);
 });
 
 test('local custom results follow each player assigned to the opposite team', () => {
@@ -247,4 +298,6 @@ test('local custom results follow each player assigned to the opposite team', ()
   assert.deepEqual(statsDB.PARTNER.modes.custom, {
     played: 1, wins: 0, losses: 1, goalsFor: 5, goalsAgainst: 2, bestRally: 11
   });
+  assert.equal(statsDB.TESTER.gold, 0);
+  assert.equal(statsDB.PARTNER.gold, 0);
 });

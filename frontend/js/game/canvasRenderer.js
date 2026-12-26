@@ -1,4 +1,16 @@
-import { HUMAN_PADDLE_SIZES, LOGICAL_HEIGHT, LOGICAL_WIDTH, ROGER_BOSS_COLOR, ROGY_COMPANION_COLOR, SERVE_DELAY_SECONDS } from '../../../shared/game/constants.js';
+import {
+  HUMAN_PADDLE_SIZES,
+  LOGICAL_HEIGHT,
+  LOGICAL_WIDTH,
+  LURK_BOSS_COLOR,
+  LURK_PADDLE_HEIGHT,
+  LURK_PADDLE_WIDTH,
+  ROGER_BOSS_COLOR,
+  ROGER_PADDLE_HEIGHT,
+  ROGER_PADDLE_WIDTH,
+  ROGY_COMPANION_COLOR,
+  SERVE_DELAY_SECONDS
+} from '../../../shared/game/constants.js';
 
 export function createCanvasRenderer({ ctx, arenaOptions, getState, debugElements }) {
   const { dbgSpeed, dbgHits, dbgPhase, dbgPaddleSize, dbgAILapse } = debugElements;
@@ -297,18 +309,29 @@ export function createCanvasRenderer({ ctx, arenaOptions, getState, debugElement
         const previewHeight = HUMAN_PADDLE_SIZES[settings.difficulty] || 118;
 
         document.querySelectorAll('[data-battle-paddle-preview]').forEach((preview) => {
+          const previewBoss = preview.dataset.previewBoss;
+          const isLurkBoss = previewBoss === 'lurk';
+          const isRogerBoss = previewBoss === 'roger';
           const paddle = {
             x: previewMargin,
             y: previewMargin,
-            width: 14,
-            height: previewHeight,
-            color: preview.dataset.color,
+            width: isLurkBoss ? LURK_PADDLE_WIDTH : isRogerBoss ? ROGER_PADDLE_WIDTH : 14,
+            height: isLurkBoss
+              ? LURK_PADDLE_HEIGHT
+              : isRogerBoss
+                ? ROGER_PADDLE_HEIGHT
+                : previewHeight,
+            color: isLurkBoss
+              ? LURK_BOSS_COLOR
+              : isRogerBoss
+                ? ROGER_BOSS_COLOR
+                : preview.dataset.color,
             team: preview.dataset.team || 'left',
             hitGlow: 0,
-            hasLurkSkin: preview.dataset.skin === 'lurk',
-            hasRogerSkin: preview.dataset.skin === 'roger',
-            isLurk: false,
-            isRoger: false,
+            hasLurkSkin: !previewBoss && preview.dataset.skin === 'lurk',
+            hasRogerSkin: !previewBoss && preview.dataset.skin === 'roger',
+            isLurk: isLurkBoss,
+            isRoger: isRogerBoss,
             isRogy: false
           };
           const logicalWidth = paddle.width + previewMargin * 2;

@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 2026-12-26
+
+- Se añadió economía de monedas: las victorias en Fácil/Normal/Difícil dan 1/5/20 monedas, también para cada participante de 2 vs 1 cooperativo; PvP, personalizado, bosses y partidas con Debug no dan recompensas. Antes de luchar con ROGER/LURK se abre una confirmación con una preview del campo, personajes, saldo actual destacado y coste (-6/-10), y el cobro solo ocurre al confirmar. El diálogo también explica si el boss ya fue derrotado o falta saldo; el acceso sigue disponible en personalizado. Tras derrotar legítimamente a ROGER o LURK, la pantalla de victoria anuncia el nuevo equipamiento desbloqueado, pero no lo hace en derrotas ni en partidas con Debug. Verificación: `npm test` (124 pruebas), `npm run test:architecture` (4 pruebas), `npm run build` y `git diff --check` aprobados.
+
 ## 2026-12-25
 
 - Se actualizó el README con las comprobaciones de desarrollo y el mapa de arquitectura con los módulos recientes de partida, efectos y red, además de los límites de las APIs y hooks de prueba. La guía de debug ahora aclara la cobertura del build. Verificación: `npm run build`, `npm test` (120 pruebas), `npm run test:architecture` (4 pruebas) y `git diff --check` aprobados.

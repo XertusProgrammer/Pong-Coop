@@ -255,6 +255,47 @@
         </div>
       </section>
 
+      <section id="bossChallengeOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="bossChallengeTitle">
+        <div class="menu-card boss-challenge-card">
+          <p class="hero-subtitle">DESAFÍO DE JEFE</p>
+          <h2 id="bossChallengeTitle" class="overlay-heading">¿SEGURO QUE QUIERES ENFRENTARTE A ROGER?</h2>
+          <p class="boss-challenge-copy">La entrada se cobrará al confirmar el enfrentamiento.</p>
+          <p class="boss-challenge-balance">Tu saldo actual: <strong id="bossChallengeBalance">0 🪙</strong></p>
+          <div class="boss-arena-preview" aria-label="Vista previa del campo de batalla, sin pelota">
+            <div class="boss-arena-center-line"></div>
+            <div class="boss-arena-center-ring"></div>
+            <div class="boss-arena-character boss-arena-player">
+              <canvas
+                id="bossChallengePlayerPreview"
+                class="battle-paddle-preview"
+                data-battle-paddle-preview
+                data-preview-height="84"
+                data-team="left"
+              ></canvas>
+              <span id="bossChallengePlayerName" class="boss-arena-name">JUGADOR 1</span>
+            </div>
+            <div class="boss-arena-character boss-arena-boss">
+              <canvas
+                id="bossChallengeBossPreview"
+                class="battle-paddle-preview"
+                data-battle-paddle-preview
+                data-preview-boss="roger"
+                data-preview-height="112"
+                data-team="right"
+              ></canvas>
+              <span id="bossChallengeBossName" class="boss-arena-name">ROGER</span>
+            </div>
+          </div>
+          <div class="boss-challenge-actions">
+            <button id="btnConfirmBossChallenge" type="button" class="primary-cta">
+              <span>CONFIRMAR ENFRENTAMIENTO</span>
+              <strong id="bossChallengeCost" class="boss-entry-cost">-6 🪙</strong>
+            </button>
+            <button id="btnCancelBossChallenge" type="button" class="secondary-cta">CANCELAR</button>
+          </div>
+        </div>
+      </section>
+
       <!-- OVERLAY DE CONFIGURACIÓN DE JUGADORES -->
       <section id="settingsOverlay" class="overlay hidden">
         <div class="settings-workspace">
@@ -571,6 +612,7 @@
           <div id="debugVictoryBanner" class="debug-victory-banner hidden">
             🛠️ MODO DEBUG USADO • ESTADÍSTICAS NO GUARDADAS
           </div>
+          <div id="equipmentVictoryBanner" class="equipment-victory-banner hidden" role="status" aria-live="polite"></div>
 
           <div class="final-score-box">
             <span id="finalScoreP1" class="score-left">5</span>

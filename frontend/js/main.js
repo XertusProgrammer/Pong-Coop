@@ -1,6 +1,6 @@
 import { initializeNetwork } from './network.js';
 import { configureAudio, ensureAudioContext, playTone, playPaddleSound, playWallSound, playScoreSound, playVictoryFanfare, playButtonSound } from './audio.js';
-import { LOGICAL_WIDTH, LOGICAL_HEIGHT, BALL_BASE_SPEED, LURK_PADDLE_HEIGHT, LURK_PADDLE_WIDTH, LURK_SHOT_MULTIPLIER, LURK_BOSS_COLOR, ROGER_PADDLE_HEIGHT, ROGER_PADDLE_WIDTH, ROGER_BOSS_COLOR, ROGY_COMPANION_COLOR, ROGY_PADDLE_HEIGHT, ROGY_PADDLE_WIDTH, MAX_ROGERS_PER_TEAM, AI_FIXED_COLOR, HUMAN_PADDLE_SIZES, AI_PROFILES, ROGY_SPEED_PROFILES } from '../../shared/game/constants.js';
+import { LOGICAL_WIDTH, LOGICAL_HEIGHT, BALL_BASE_SPEED, LURK_PADDLE_HEIGHT, LURK_PADDLE_WIDTH, LURK_SHOT_MULTIPLIER, LURK_BOSS_COLOR, ROGER_PADDLE_HEIGHT, ROGER_PADDLE_WIDTH, ROGER_BOSS_COLOR, ROGY_COMPANION_COLOR, ROGY_PADDLE_HEIGHT, ROGY_PADDLE_WIDTH, MAX_ROGERS_PER_TEAM, AI_FIXED_COLOR, HUMAN_PADDLE_SIZES, AI_PROFILES, ROGY_SPEED_PROFILES, BOSS_CHALLENGE_COSTS } from '../../shared/game/constants.js';
 import { loadServerData, requestFriendCode, saveServerData } from './state.js';
 import { requireAuthentication, logout } from './authScreen.js';
 import { createGameDataPersistence } from './gameDataPersistence.js';
@@ -31,6 +31,7 @@ import {
   enforceProfileOwnership,
   hasPlayerDefeatedLurk as profileHasDefeatedLurk,
   hasPlayerDefeatedRoger as profileHasDefeatedRoger,
+  spendPlayerGold as spendGold,
   getProfileSoundPreference as resolveProfileSoundPreference,
   isDifficultyUnlocked as isProfileDifficultyUnlocked,
   normalizeArenaBorderColor as normalizeProfileArenaBorderColor
@@ -84,6 +85,16 @@ const btnOpenCustomMatch = document.getElementById('btnOpenCustomMatch');
 const bossScoreRuleBox = document.getElementById('bossScoreRuleBox');
 const bossScoreRuleInner = document.getElementById('bossScoreRuleInner');
 const bossScoreRuleText = document.getElementById('bossScoreRuleText');
+const bossChallengeOverlay = document.getElementById('bossChallengeOverlay');
+const bossChallengeTitle = document.getElementById('bossChallengeTitle');
+const bossChallengePlayerPreview = document.getElementById('bossChallengePlayerPreview');
+const bossChallengePlayerName = document.getElementById('bossChallengePlayerName');
+const bossChallengeBossPreview = document.getElementById('bossChallengeBossPreview');
+const bossChallengeBossName = document.getElementById('bossChallengeBossName');
+const bossChallengeCost = document.getElementById('bossChallengeCost');
+const bossChallengeBalance = document.getElementById('bossChallengeBalance');
+const btnConfirmBossChallenge = document.getElementById('btnConfirmBossChallenge');
+const btnCancelBossChallenge = document.getElementById('btnCancelBossChallenge');
 const playersPreviewBar = document.getElementById('playersPreviewBar');
 const btnOpenSettings = document.getElementById('btnOpenSettings');
 const btnOpenStats = document.getElementById('btnOpenStats');
@@ -153,6 +164,7 @@ const btnMenuFromPause = document.getElementById('btnMenuFromPause');
 const victoryOverlay = document.getElementById('victoryOverlay');
 const winnerTitle = document.getElementById('winnerTitle');
 const debugVictoryBanner = document.getElementById('debugVictoryBanner');
+const equipmentVictoryBanner = document.getElementById('equipmentVictoryBanner');
 const finalScoreP1 = document.getElementById('finalScoreP1');
 const finalScoreP2 = document.getElementById('finalScoreP2');
 const statMaxRally = document.getElementById('statMaxRally');
@@ -558,7 +570,69 @@ function getProfileSoundForControl(control, preference) {
   return resolveProfileSoundPreference(statsDB, settings[`${control}Name`], preference);
 }
 
+function isBossChallengeSelected() {
+  return settings.mode === '1p' &&
+    (settings.difficulty === 'roger' || settings.difficulty === 'impossible');
+}
+
+function openBossChallengeConfirmation() {
+  const isRoger = settings.difficulty === 'roger';
+  const bossName = isRoger ? 'ROGER' : 'LURK';
+  const bossDifficulty = isRoger ? 'roger' : 'lurk';
+  const bossCost = BOSS_CHALLENGE_COSTS[settings.difficulty];
+
+  bossChallengeTitle.textContent = `¿SEGURO QUE QUIERES ENFRENTARTE A ${bossName}?`;
+  bossChallengePlayerName.textContent = settings.p1Name;
+  bossChallengePlayerPreview.dataset.color = settings.p1Color;
+  bossChallengePlayerPreview.dataset.skin = settings.p1LurkSkin
+    ? 'lurk'
+    : settings.p1RogerSkin
+      ? 'roger'
+      : 'classic';
+  bossChallengeBossName.textContent = bossName;
+  bossChallengeBossName.style.color = isRoger ? '#e879f9' : '#fbbf24';
+  bossChallengeBossPreview.dataset.previewBoss = bossDifficulty;
+  bossChallengeCost.textContent = `-${bossCost} 🪙`;
+  const playerGold = statsDB[(settings.p1Name || '').trim().toUpperCase()]?.gold ?? 0;
+  bossChallengeBalance.textContent = `${playerGold} 🪙`;
+
+  refreshPaddlePreviewCanvases();
+  bossChallengeOverlay.classList.remove('hidden');
+  btnConfirmBossChallenge.focus();
+}
+
+function requestNewMatch() {
+  if (isBossChallengeSelected()) {
+    openBossChallengeConfirmation();
+    return;
+  }
+  startNewMatch();
+}
+
 function startNewMatch() {
+  if (isBossChallengeSelected()) {
+    const bossName = settings.difficulty === 'roger' ? 'ROGER' : 'LURK';
+    const bossDefeated = settings.difficulty === 'roger'
+      ? hasPlayerDefeatedRoger(settings.p1Name)
+      : hasPlayerDefeatedLurk(settings.p1Name);
+    if (bossDefeated) {
+      showToast(`Ya has derrotado a ${bossName}. Puedes volver a enfrentarte en modo personalizado.`);
+      return;
+    }
+    if (settings.difficulty === 'impossible' && !hasPlayerDefeatedRoger(settings.p1Name)) {
+      showToast('Derrota primero a ROGER para desbloquear a LURK.');
+      return;
+    }
+    const cost = BOSS_CHALLENGE_COSTS[settings.difficulty];
+    if (!spendGold(statsDB, settings.p1Name, cost)) {
+      showToast(`Necesitas ${cost} monedas para enfrentarte a ${bossName}.`);
+      return;
+    }
+    saveStatsDB();
+  }
+  equipmentVictoryBanner.textContent = '';
+  equipmentVictoryBanner.classList.add('hidden');
+
   ensureAudioContext();
   matchConfig = createInitialMatchConfig(settings, performance.now());
   const isBoss = matchConfig.isBossMatch;
@@ -579,6 +653,7 @@ function startNewMatch() {
   settingsOverlay.classList.add('hidden');
   statsOverlay.classList.add('hidden');
   customMatchOverlay.classList.add('hidden');
+  bossChallengeOverlay.classList.add('hidden');
 
   btnPause.disabled = false;
   labelPause.textContent = 'Pausa';
@@ -674,6 +749,8 @@ function finishMatch(leftWon) {
   winnerTitle.style.color = finish.titleColor;
 
   debugVictoryBanner.classList.toggle('hidden', !matchUsedDebug);
+  equipmentVictoryBanner.textContent = finish.equipmentUnlockedMessage;
+  equipmentVictoryBanner.classList.toggle('hidden', !finish.equipmentUnlockedMessage);
 
   finalScoreP1.textContent = finish.leftScoreLabel;
   finalScoreP2.textContent = finish.rightScoreLabel;
@@ -773,11 +850,16 @@ function setupEventListeners() {
   statsScreen.bindEvents();
   customMatchScreen.bindEvents();
 
-  btnStartGame.addEventListener('click', startNewMatch);
+  btnStartGame.addEventListener('click', requestNewMatch);
+  btnConfirmBossChallenge.addEventListener('click', startNewMatch);
+  btnCancelBossChallenge.addEventListener('click', () => {
+    bossChallengeOverlay.classList.add('hidden');
+    updateMenuUI();
+  });
   btnResume.addEventListener('click', togglePause);
-  btnRestartFromPause.addEventListener('click', startNewMatch);
+  btnRestartFromPause.addEventListener('click', requestNewMatch);
   btnMenuFromPause.addEventListener('click', returnToMenu);
-  btnPlayAgain.addEventListener('click', startNewMatch);
+  btnPlayAgain.addEventListener('click', requestNewMatch);
   btnMenuFromVictory.addEventListener('click', returnToMenu);
 
   bindGameInputEvents({
@@ -846,7 +928,11 @@ const gameApi = {
     persistence.saveNetworkStatsDB();
     updateMenuUI();
   },
-  beginNetworkMatch: networkMatch.beginMatch,
+  beginNetworkMatch: (match) => {
+    equipmentVictoryBanner.textContent = '';
+    equipmentVictoryBanner.classList.add('hidden');
+    networkMatch.beginMatch(match);
+  },
   renderNetworkSnapshot: networkMatch.applySnapshot,
   handleNetworkEvents: networkMatch.handleEvents,
   finishNetworkMatch: networkMatch.finishMatch,

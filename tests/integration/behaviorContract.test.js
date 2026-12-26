@@ -131,9 +131,63 @@ test('game behavior contract preserves local movement, collision, serving, stats
     assert.deepEqual(data.statsDB.BETA.modes['2p_coop'], expected);
     assert.equal(data.statsDB.ALFA.unlockedNormal, true);
     assert.equal(data.statsDB.BETA.unlockedNormal, true);
+    assert.equal(data.statsDB.ALFA.gold, 1);
+    assert.equal(data.statsDB.BETA.gold, 1);
     assert.deepEqual(createEmptyStatsBucket(), {
       played: 0, wins: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, bestRally: 0
     });
+  });
+
+  await t.test('online coop difficulty rewards apply to both players and debug games grant nothing', () => {
+    for (const [difficulty, reward] of [['normal', 5], ['hard', 20]]) {
+      const data = {
+        statsDB: {
+          ALFA: { name: 'ALFA', gold: 0, modes: {} },
+          BETA: { name: 'BETA', gold: 0, modes: {} }
+        }
+      };
+      const room = {
+        mode: 'coop',
+        difficulty,
+        players: [{ profile: { name: 'ALFA' } }, { profile: { name: 'BETA' } }]
+      };
+      updateOnlineMatchStats(data, room, {
+        winner: 'left', leftScore: 5, rightScore: 2, maxRally: 9
+      });
+      assert.equal(data.statsDB.ALFA.gold, reward);
+      assert.equal(data.statsDB.BETA.gold, reward);
+    }
+
+    const debugData = { statsDB: { ALFA: { name: 'ALFA', gold: 0, modes: {} } } };
+    updateOnlineMatchStats(debugData, {
+      mode: 'coop',
+      difficulty: 'hard',
+      debugUsed: true,
+      players: [{ profile: { name: 'ALFA' } }]
+    }, { winner: 'left', leftScore: 5, rightScore: 2, maxRally: 9 });
+    assert.deepEqual(debugData.statsDB.ALFA, { name: 'ALFA', gold: 0, modes: {} });
+
+    const freeModesData = {
+      statsDB: {
+        ALFA: { name: 'ALFA', gold: 0, modes: {} },
+        BETA: { name: 'BETA', gold: 0, modes: {} }
+      }
+    };
+    updateOnlineMatchStats(freeModesData, {
+      mode: '1v1',
+      players: [{ profile: { name: 'ALFA' } }, { profile: { name: 'BETA' } }]
+    }, { winner: 'left', leftScore: 5, rightScore: 2, maxRally: 9 });
+    updateOnlineMatchStats(freeModesData, {
+      mode: 'custom',
+      customMatch: {
+        spectator: false,
+        leftTeam: [{ type: 'p1' }],
+        rightTeam: [{ type: 'p2' }]
+      },
+      players: [{ profile: { name: 'ALFA' } }, { profile: { name: 'BETA' } }]
+    }, { winner: 'left', leftScore: 5, rightScore: 2, maxRally: 9 });
+    assert.equal(freeModesData.statsDB.ALFA.gold, 0);
+    assert.equal(freeModesData.statsDB.BETA.gold, 0);
   });
 
   await t.test('settings and profiles still round-trip through local storage and server sync', async () => {

@@ -320,6 +320,10 @@
       z-index: 26;
     }
 
+    #bossChallengeOverlay {
+      z-index: 28;
+    }
+
     .overlay.hidden {
       opacity: 0;
       visibility: hidden;
@@ -1499,6 +1503,26 @@
     }
 
     .debug-victory-banner.hidden {
+      display: none;
+    }
+
+    .equipment-victory-banner {
+      display: flex;
+      justify-content: center;
+      margin: 0.3rem auto 0.65rem;
+      padding: 0.55rem 0.75rem;
+      border: 1px solid rgba(57, 255, 20, 0.5);
+      border-radius: 9px;
+      background: linear-gradient(100deg, rgba(0, 243, 255, 0.12), rgba(57, 255, 20, 0.12));
+      color: #d9ffd1;
+      font-size: 0.72rem;
+      font-weight: 800;
+      line-height: 1.45;
+      text-align: center;
+      box-shadow: 0 0 16px rgba(57, 255, 20, 0.1);
+    }
+
+    .equipment-victory-banner.hidden {
       display: none;
     }
 

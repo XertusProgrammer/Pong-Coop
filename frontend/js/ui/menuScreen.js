@@ -1,4 +1,10 @@
-import { AI_PROFILES, LURK_BOSS_COLOR, ROGER_BOSS_COLOR, ROGY_COMPANION_COLOR } from '../../../shared/game/constants.js';
+import {
+  AI_PROFILES,
+  BOSS_CHALLENGE_COSTS,
+  LURK_BOSS_COLOR,
+  ROGER_BOSS_COLOR,
+  ROGY_COMPANION_COLOR
+} from '../../../shared/game/constants.js';
 
 export function createMenuScreen(dependencies) {
   const { settings, profileColorNames, ensurePlayerProfile, enforceLurkOwnership, isDifficultyUnlocked, hasPlayerDefeatedRoger, hasPlayerDefeatedLurk, refreshPaddlePreviewCanvases, isMenuDebugMode, addPlayerGold, saveSettings, saveStatsDB, showToast, elements } = dependencies;
@@ -161,6 +167,9 @@ export function createMenuScreen(dependencies) {
         const normalUnlocked = isDifficultyUnlocked('normal', settings.mode);
         const hardUnlocked = isDifficultyUnlocked('hard', settings.mode);
         const lurkUnlockedBoss = hasPlayerDefeatedRoger(settings.p1Name);
+        const rogerDefeated = hasPlayerDefeatedRoger(settings.p1Name);
+        const lurkDefeated = hasPlayerDefeatedLurk(settings.p1Name);
+        const playerGold = ensurePlayerProfile(settings.p1Name, settings.p1Color).gold;
 
         if (settings.difficulty === 'normal' && !normalUnlocked) settings.difficulty = 'easy';
         if (settings.difficulty === 'hard' && !hardUnlocked) {
@@ -183,20 +192,28 @@ export function createMenuScreen(dependencies) {
 
         const bossAllowed = settings.mode === '1p';
         btnDiffRoger.style.display = 'flex';
+        btnDiffRoger.textContent = `vs ROGER · ${BOSS_CHALLENGE_COSTS.roger} 🪙`;
+        const rogerAffordable = playerGold >= BOSS_CHALLENGE_COSTS.roger;
         btnDiffRoger.disabled = !bossAllowed;
-        btnDiffRoger.classList.toggle('locked', !bossAllowed);
-        btnDiffRoger.title = bossAllowed
-          ? 'Duelo Jefe ROGER (1 vs IA)'
-          : 'Solo disponible en modo 1 vs IA';
+        btnDiffRoger.classList.toggle('locked', btnDiffRoger.disabled);
+        btnDiffRoger.title = !bossAllowed
+          ? 'Solo disponible en modo 1 vs IA'
+          : rogerDefeated
+            ? 'Ya has derrotado a ROGER; puedes abrir la confirmación para ver el motivo de bloqueo.'
+            : `Cuesta ${BOSS_CHALLENGE_COSTS.roger} monedas por enfrentamiento${rogerAffordable ? '' : ' (saldo insuficiente)'}`;
 
         // Casilla de LURK: oculta e inaccesible hasta derrotar a ROGER
         if (lurkUnlockedBoss) {
           btnDiffImpossible.style.display = 'flex';
+          btnDiffImpossible.textContent = `vs LURK · ${BOSS_CHALLENGE_COSTS.impossible} 🪙`;
+          const lurkAffordable = playerGold >= BOSS_CHALLENGE_COSTS.impossible;
           btnDiffImpossible.disabled = !bossAllowed;
-          btnDiffImpossible.classList.toggle('locked', !bossAllowed);
-          btnDiffImpossible.title = bossAllowed
-            ? 'Duelo Jefe LURK (1 vs IA)'
-            : 'Solo disponible en modo 1 vs IA';
+          btnDiffImpossible.classList.toggle('locked', btnDiffImpossible.disabled);
+          btnDiffImpossible.title = !bossAllowed
+            ? 'Solo disponible en modo 1 vs IA'
+            : lurkDefeated
+              ? 'Ya has derrotado a LURK; puedes abrir la confirmación para ver el motivo de bloqueo.'
+              : `Cuesta ${BOSS_CHALLENGE_COSTS.impossible} monedas por enfrentamiento${lurkAffordable ? '' : ' (saldo insuficiente)'}`;
           difficultyGrid.className = 'segmented-grid-5';
         } else {
           btnDiffImpossible.style.display = 'none';
